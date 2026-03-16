@@ -3,8 +3,17 @@ import re
 from typing import Literal
 
 EntityType = Literal[
-    "SSN", "EMAIL", "PHONE", "CREDIT_CARD", "IP_ADDRESS",
-    "DOB", "PASSPORT", "FINANCIAL", "EMPLOYEE_ID",
+    "SSN",
+    "EMAIL",
+    "PHONE",
+    "CREDIT_CARD",
+    "IP_ADDRESS",
+    "DOB",
+    "PASSPORT",
+    "FINANCIAL",
+    "EMPLOYEE_ID",
+    "API_KEY",
+    "AADHAAR",
 ]
 
 
@@ -39,6 +48,8 @@ def get_entity_severity(entity_type: str) -> int:
         "EMPLOYEE_ID": 50,
         "LOCATION": 30,
         "ORGANIZATION": 25,
+        "API_KEY": 95,
+        "AADHAAR": 95,
     }
     return m.get(entity_type.upper(), 50)
 
@@ -79,11 +90,12 @@ def detect_pii_regex(text: str) -> list[dict]:
             "end": e,
         })
 
-    # Phone: XXX-XXX-XXXX, (XXX) XXX-XXXX, +1XXXXXXXXXX
+    # Phone: XXX-XXX-XXXX, (XXX) XXX-XXXX, +1XXXXXXXXXX, Indian 10-digit
     phone_pats = [
         (r"\b\d{3}[-.\s]?\d{3}[-.\s]?\d{4}\b", 0.90),
         (r"\(\d{3}\)\s*\d{3}[-.\s]?\d{4}\b", 0.90),
         (r"\+1\s*\d{3}[-.\s]?\d{3}[-.\s]?\d{4}\b", 0.90),
+        (r"\b[6-9]\d{9}\b", 0.85),  # Indian 10-digit mobile
     ]
     for pat, conf in phone_pats:
         for m in re.finditer(pat, text):
@@ -214,6 +226,36 @@ def detect_pii_regex(text: str) -> list[dict]:
             "end": e,
         })
 
+    # Indian Rupee amounts: ₹18,40,000 (lakh format) or ₹1840000
+    for m in re.finditer(r"₹[\d,]+(?:\.\d{2})?\b", text):
+        s, e = m.start(), m.end()
+        if (s, e) in seen_spans:
+            continue
+        seen_spans.add((s, e))
+        results.append({
+            "type": "FINANCIAL",
+            "value": m.group(),
+            "confidence": 0.85,
+            "detection_method": "REGEX",
+            "start": s,
+            "end": e,
+        })
+
+    # Aadhaar (Indian ID): 12 digits, optional spaces e.g. 7845 6123 9034
+    for m in re.finditer(r"\b\d{4}\s?\d{4}\s?\d{4}\b", text):
+        s, e = m.start(), m.end()
+        if (s, e) in seen_spans:
+            continue
+        seen_spans.add((s, e))
+        results.append({
+            "type": "AADHAAR",
+            "value": m.group(),
+            "confidence": 0.90,
+            "detection_method": "REGEX",
+            "start": s,
+            "end": e,
+        })
+
     # Employee ID: EMP-XXXX or EMP_XXXX
     for m in re.finditer(r"\bEMP[-_][A-Za-z0-9]+\b", text):
         s, e = m.start(), m.end()
@@ -224,6 +266,37 @@ def detect_pii_regex(text: str) -> list[dict]:
             "type": "EMPLOYEE_ID",
             "value": m.group(),
             "confidence": 0.85,
+            "detection_method": "REGEX",
+            "start": s,
+            "end": e,
+        })
+
+    # API keys (simplified patterns)
+    # Google-style key (e.g. Gemini): AIzaSy...
+    for m in re.finditer(r"\bAIza[0-9A-Za-z_\-]{30,}\b", text):
+        s, e = m.start(), m.end()
+        if (s, e) in seen_spans:
+            continue
+        seen_spans.add((s, e))
+        results.append({
+            "type": "API_KEY",
+            "value": m.group(),
+            "confidence": 0.99,
+            "detection_method": "REGEX",
+            "start": s,
+            "end": e,
+        })
+
+    # Generic secret-looking tokens as a fallback
+    for m in re.finditer(r"\b(?:sk-[A-Za-z0-9]{20,}|[A-Za-z0-9_\-]{32,})\b", text):
+        s, e = m.start(), m.end()
+        if (s, e) in seen_spans:
+            continue
+        seen_spans.add((s, e))
+        results.append({
+            "type": "API_KEY",
+            "value": m.group(),
+            "confidence": 0.9,
             "detection_method": "REGEX",
             "start": s,
             "end": e,

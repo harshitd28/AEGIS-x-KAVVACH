@@ -44,6 +44,15 @@ class Redactor:
             elif etype in ("DATE", "DOB"):
                 counters["DATE"] += 1
                 token = f"[DATE_{counters['DATE']}]"
+            elif etype == "AADHAAR":
+                counters["AADHAAR"] += 1
+                token = f"[REDACTED_AADHAAR_{counters['AADHAAR']}]"
+            elif etype == "API_KEY":
+                counters["API_KEY"] += 1
+                token = f"[REDACTED_API_KEY_{counters['API_KEY']}]"
+            elif etype == "EMPLOYEE_ID":
+                counters["EMPLOYEE_ID"] += 1
+                token = f"[EMPLOYEE_ID_{counters['EMPLOYEE_ID']}]"
             else:
                 counters["REDACTED"] += 1
                 token = f"[REDACTED_{counters['REDACTED']}]"

@@ -52,6 +52,7 @@ class AegisResponse(BaseModel):
     llm_response: dict = Field(description="OpenAI-format response or block message")
     governance_metadata: GovernanceMetadata
     receipt: dict | None = None
+    sanitized_prompt: str | None = Field(default=None, description="Prompt actually sent to LLM when redaction was applied")
 
 
 def _extract_prompt(messages: list[dict]) -> str:
@@ -156,6 +157,14 @@ async def chat_completions(
         )
 
         action = (decision.get("action") or "APPROVE").upper()
+
+        # Enforce redaction for detected API keys even if policy says APPROVE
+        has_api_key = any(
+            (e.get("type") or "").upper() == "API_KEY" for e in detected_entities
+        )
+        if has_api_key and action == "APPROVE":
+            action = "REDACT"
+
         sanitized_prompt: str | None = None
         redaction_map: dict | None = None
         llm_response: dict
@@ -257,6 +266,7 @@ async def chat_completions(
                 receipt_id=receipt.get("receipt_id"),
             ),
             receipt=receipt,
+            sanitized_prompt=sanitized_prompt,
         )
     except HTTPException:
         raise
@@ -276,4 +286,5 @@ async def chat_completions(
                 receipt_id=None,
             ),
             receipt=None,
+            sanitized_prompt=None,
         )

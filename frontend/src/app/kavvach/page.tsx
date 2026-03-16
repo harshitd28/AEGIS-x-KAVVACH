@@ -19,18 +19,17 @@ type KavvachResponse = {
   };
   governance_metadata: GovernanceMetadata;
   receipt?: Record<string, unknown>;
+  /** When REDACT was applied, this is the prompt actually sent to the LLM */
+  sanitized_prompt?: string | null;
 };
 
 const MODELS = [
-  { id: "claude-3-haiku-20240307", label: "Claude 3 Haiku" },
-  { id: "claude-3-sonnet-20240229", label: "Claude 3 Sonnet" },
-  { id: "gpt-4-turbo", label: "GPT-4 Turbo" },
-  { id: "gemini-1.5-pro", label: "Gemini" },
+  { id: "gemini-flash-latest", label: "Gemini Flash (latest)" },
 ];
 
 export default function KavvachPage() {
   const [prompt, setPrompt] = useState("");
-  const [model, setModel] = useState(MODELS[1].id);
+  const [model, setModel] = useState("gemini-flash-latest");
   const [openModelMenu, setOpenModelMenu] = useState(false);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<KavvachResponse | null>(null);
@@ -40,6 +39,18 @@ export default function KavvachPage() {
   const llmText =
     result?.llm_response?.choices?.[0]?.message?.content ??
     "Model output will appear here once you send a prompt.";
+
+  // Live PII warning: match patterns that backend would redact (API keys, EMP-ID, Aadhaar, Indian phone, ₹)
+  const containsSensitiveSecret = (() => {
+    if (!prompt.trim()) return false;
+    const p = prompt;
+    if (/AIza[0-9A-Za-z_-]{30,}|sk-[A-Za-z0-9]{20,}|[A-Za-z0-9_-]{32,}/.test(p)) return true;
+    if (/\bEMP[-_][A-Za-z0-9]+/i.test(p)) return true;
+    if (/\d{4}\s?\d{4}\s?\d{4}/.test(p)) return true; // Aadhaar-like
+    if (/\b[6-9]\d{9}\b/.test(p)) return true; // Indian 10-digit phone
+    if (/₹\d/.test(p)) return true; // Rupee amount
+    return false;
+  })();
 
   const send = async () => {
     if (!prompt.trim()) return;
@@ -75,7 +86,7 @@ export default function KavvachPage() {
     }
   };
 
-  const activeModel = MODELS.find((m) => m.id === model) ?? MODELS[1];
+  const activeModel = MODELS.find((m) => m.id === model) ?? MODELS[0];
 
   const decision = gm?.decision ?? "—";
   const riskBadge =
@@ -227,6 +238,16 @@ export default function KavvachPage() {
             </div>
           </div>
 
+          {containsSensitiveSecret && (
+            <div className="mt-4 rounded-xl border border-[rgba(248,113,113,0.65)] bg-[rgba(127,29,29,0.90)] px-3 py-3 text-[11px] text-left text-[#FEE2E2]">
+              <div className="font-semibold mb-1">⚠ Sensitive data detected</div>
+              <p className="mb-0">
+                Your message contains data we treat as sensitive (e.g. IDs, phone, salary, Aadhaar, API keys).
+                It will be <strong>redacted before sending</strong> to the model. Do not share real secrets here.
+              </p>
+            </div>
+          )}
+
           {/* Quick chips */}
           <div className="mt-6 flex flex-wrap justify-center gap-2 text-[11px]">
             {["Report", "Research", "Compliance", "Secure File"].map((label) => (
@@ -274,11 +295,22 @@ export default function KavvachPage() {
               </p>
             )}
 
-            {prompt && (
+            {prompt && !result?.sanitized_prompt && (
               <div className="mb-3 flex justify-end">
                 <div className="max-w-[80%] rounded-2xl bg-[#181818] border border-[rgba(255,255,255,0.10)] px-3 py-2 text-[12px] text-[#F5F5F5]">
                   {prompt}
                 </div>
+              </div>
+            )}
+
+            {result?.sanitized_prompt != null && (
+              <div className="mb-3 rounded-2xl bg-[#0f1f0f] border border-[rgba(34,197,94,0.25)] px-3 py-2 text-[12px]">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#22C55E] mb-1.5">
+                  Prompt sent to model (redacted)
+                </div>
+                <p className="text-[#B8B8B8] whitespace-pre-wrap leading-relaxed">
+                  {result.sanitized_prompt}
+                </p>
               </div>
             )}
 
@@ -293,6 +325,24 @@ export default function KavvachPage() {
             {error && (
               <div className="mt-3 text-[11px] text-[#FCA5A5]">
                 Backend error: {error}
+              </div>
+            )}
+
+            {containsSensitiveSecret && (
+              <div className="mt-4 rounded-xl border border-[rgba(248,113,113,0.65)] bg-[rgba(127,29,29,0.90)] px-3 py-3 text-[11px] text-left text-[#FEE2E2]">
+                <div className="font-semibold mb-1">
+                  ⚠ IMPORTANT SECURITY WARNING
+                </div>
+                <p className="mb-1">
+                  It looks like you have pasted something that resembles an API
+                  key or other secret. These should never be shared with an LLM
+                  or external party.
+                </p>
+                <p className="mb-1">
+                  Kavvach will automatically filter and redact detected secrets
+                  before sending your request to the model, but you should still
+                  rotate this key and avoid sharing it again.
+                </p>
               </div>
             )}
           </div>

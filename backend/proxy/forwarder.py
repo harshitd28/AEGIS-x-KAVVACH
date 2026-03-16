@@ -6,7 +6,7 @@ TIMEOUT = 10.0
 
 
 class ModelRouter:
-    """Route model name to provider: openai, anthropic, or mock."""
+    """Route model name to provider: openai, anthropic, gemini, or mock."""
 
     @staticmethod
     def get_provider(model: str) -> str:
@@ -15,6 +15,8 @@ class ModelRouter:
             return "mock"
         if m.startswith("claude") or "anthropic" in m:
             return "anthropic"
+        if m.startswith("gemini"):
+            return "gemini"
         if m.startswith("gpt") or "openai" in m:
             return "openai"
         return "openai"
@@ -37,6 +39,11 @@ async def forward_to_llm(
         if not (settings.anthropic_api_key or "").strip():
             return mock_llm_response(messages, model=model_id)
         return await _forward_anthropic(messages, model_id, temperature, max_tokens)
+
+    if provider == "gemini":
+        if not (settings.gemini_api_key or "").strip():
+            return mock_llm_response(messages, model=model_id)
+        return await _forward_gemini(messages, model_id, temperature, max_tokens)
 
     if provider == "openai":
         if not (settings.openai_api_key or "").strip():
@@ -145,6 +152,68 @@ async def _forward_anthropic(
         return {"error": {"type": "error", "message": str(e)}, "choices": []}
 
 
+async def _forward_gemini(
+    messages: list[dict],
+    model: str,
+    temperature: float,
+    max_tokens: int,
+) -> dict:
+    """Call Gemini generateContent and return OpenAI-format response."""
+    body = {
+        "contents": [
+            {
+                "role": (m.get("role") or "user"),
+                "parts": [{"text": str(m.get("content") or "")}],
+            }
+            for m in messages
+        ],
+        "generationConfig": {
+            "temperature": temperature,
+            "maxOutputTokens": max_tokens,
+        },
+    }
+    try:
+        async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+            r = await client.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                params={"key": settings.gemini_api_key},
+                json=body,
+            )
+            r.raise_for_status()
+            data = r.json()
+            text = ""
+            for cand in data.get("candidates") or []:
+                content = cand.get("content") or {}
+                for part in content.get("parts") or []:
+                    text += part.get("text", "")
+            return {
+                "id": data.get("id", "gemini-1"),
+                "object": "chat.completion",
+                "model": model,
+                "choices": [
+                    {
+                        "index": 0,
+                        "message": {"role": "assistant", "content": text},
+                        "finish_reason": "stop",
+                    }
+                ],
+                "usage": {},
+            }
+    except httpx.TimeoutException:
+        return {"error": {"type": "timeout", "message": "Request timed out"}, "choices": []}
+    except httpx.HTTPStatusError as e:
+        return {
+            "error": {
+                "type": "api_error",
+                "message": str(e),
+                "status_code": e.response.status_code,
+            },
+            "choices": [],
+        }
+    except Exception as e:
+        return {"error": {"type": "error", "message": str(e)}, "choices": []}
+
+
 def mock_llm_response(messages: list[dict], model: str = "gpt-4o-mini") -> dict:
     """Contextual mock response for demo."""
     last_content = ""
@@ -183,9 +252,13 @@ def get_available_models() -> list[dict]:
     """Return available models and provider availability."""
     has_openai = bool((settings.openai_api_key or "").strip())
     has_anthropic = bool((settings.anthropic_api_key or "").strip())
+    has_gemini = bool((settings.gemini_api_key or "").strip())
     return [
         {"id": "gpt-4o-mini", "provider": "openai", "available": has_openai},
         {"id": "gpt-4o", "provider": "openai", "available": has_openai},
-        {"id": "claude-sonnet-4-20250514", "provider": "anthropic", "available": has_anthropic},
+        {"id": "claude-3-haiku-20240307", "provider": "anthropic", "available": has_anthropic},
+        {"id": "claude-3-sonnet-20240229", "provider": "anthropic", "available": has_anthropic},
+        {"id": "claude-3-opus-20240229", "provider": "anthropic", "available": has_anthropic},
+        {"id": "gemini-flash-latest", "provider": "gemini", "available": has_gemini},
         {"id": "mock-model", "provider": "mock", "available": True},
     ]
