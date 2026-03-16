@@ -72,6 +72,15 @@ class Database:
                         department TEXT
                     );
                 """)
+                for col, typ in [
+                    ("override_action", "TEXT"),
+                    ("override_reason", "TEXT"),
+                    ("override_at", "TEXT"),
+                ]:
+                    try:
+                        c.execute(f"ALTER TABLE decisions ADD COLUMN {col} {typ}")
+                    except sqlite3.OperationalError:
+                        pass
         except Exception as e:
             logger.warning("DB init: %s", e)
 
@@ -124,15 +133,36 @@ class Database:
         except Exception as e:
             logger.warning("store_decision: %s", e)
 
+    def update_decision_override(self, request_id: str, action: str, reason: str | None = None) -> bool:
+        """Set human override for a decision. action must be APPROVE or BLOCK. Returns True if updated."""
+        if action not in ("APPROVE", "BLOCK"):
+            return False
+        try:
+            from datetime import datetime, timezone
+            with self._conn() as c:
+                cur = c.execute(
+                    "UPDATE decisions SET override_action = ?, override_reason = ?, override_at = ? WHERE request_id = ?",
+                    (action, reason or "", datetime.now(timezone.utc).isoformat(), request_id),
+                )
+                return cur.rowcount > 0
+        except Exception as e:
+            logger.warning("update_decision_override: %s", e)
+        return False
+
     def get_decision(self, request_id: str) -> dict | None:
         try:
             with self._conn() as c:
                 row = c.execute(
-                    "SELECT receipt FROM decisions WHERE request_id = ?",
+                    "SELECT receipt, override_action, override_reason, override_at FROM decisions WHERE request_id = ?",
                     (request_id,),
                 ).fetchone()
                 if row:
-                    return json.loads(row[0])
+                    rec = json.loads(row[0])
+                    if row[1]:  # override_action
+                        if "decision" not in rec:
+                            rec["decision"] = {}
+                        rec["decision"] = {**(rec.get("decision") or {}), "action": row[1], "override_reason": row[2], "override_at": row[3]}
+                    return rec
         except Exception as e:
             logger.warning("get_decision: %s", e)
         return None
@@ -141,7 +171,7 @@ class Database:
         try:
             with self._conn() as c:
                 rows = c.execute(
-                    """SELECT receipt, original_prompt FROM decisions
+                    """SELECT receipt, original_prompt, override_action, override_reason FROM decisions
                        ORDER BY timestamp DESC LIMIT ?""",
                     (limit,),
                 ).fetchall()
@@ -149,6 +179,12 @@ class Database:
                 for row in rows:
                     r = json.loads(row[0])
                     r["prompt_preview"] = (row[1] or "")[:80] if row[1] else ""
+                    if row[2]:
+                        r["override_action"] = row[2]
+                        r["override_reason"] = row[3]
+                        if "decision" not in r:
+                            r["decision"] = {}
+                        r["decision"] = {**(r.get("decision") or {}), "action": row[2]}
                     out.append(r)
                 return out
         except Exception as e:
@@ -159,13 +195,56 @@ class Database:
         try:
             with self._conn() as c:
                 rows = c.execute(
-                    """SELECT receipt FROM decisions WHERE department = ?
+                    """SELECT receipt, original_prompt, override_action, override_reason FROM decisions WHERE department = ?
                        ORDER BY timestamp DESC LIMIT ?""",
                     (department, limit),
                 ).fetchall()
-                return [json.loads(row[0]) for row in rows]
+                out = []
+                for row in rows:
+                    r = json.loads(row[0])
+                    r["prompt_preview"] = (row[1] or "")[:80] if row[1] else ""
+                    if row[2]:
+                        r["override_action"] = row[2]
+                        r["override_reason"] = row[3]
+                        if "decision" not in r:
+                            r["decision"] = {}
+                        r["decision"] = {**(r.get("decision") or {}), "action": row[2]}
+                    out.append(r)
+                return out
         except Exception as e:
             logger.warning("get_decisions_by_department: %s", e)
+        return []
+
+    def get_decisions_by_department_and_entity_type(
+        self, department: str, entity_type: str, limit: int = 50
+    ) -> list[dict]:
+        """Decisions for department where at least one detected entity has type entity_type."""
+        try:
+            with self._conn() as c:
+                rows = c.execute(
+                    """SELECT receipt, original_prompt, override_action, override_reason FROM decisions WHERE department = ?
+                       ORDER BY timestamp DESC LIMIT ?""",
+                    (department, min(limit * 3, 300)),
+                ).fetchall()
+                out = []
+                for row in rows:
+                    r = json.loads(row[0])
+                    ents = (r.get("prompt_analysis") or {}).get("detected_entities") or []
+                    if not any((e.get("type") or "").upper() == (entity_type or "").upper() for e in ents):
+                        continue
+                    r["prompt_preview"] = (row[1] or "")[:80] if row[1] else ""
+                    if row[2]:
+                        r["override_action"] = row[2]
+                        r["override_reason"] = row[3]
+                        if "decision" not in r:
+                            r["decision"] = {}
+                        r["decision"] = {**(r.get("decision") or {}), "action": row[2]}
+                    out.append(r)
+                    if len(out) >= limit:
+                        break
+                return out
+        except Exception as e:
+            logger.warning("get_decisions_by_department_and_entity_type: %s", e)
         return []
 
     def get_dashboard_stats(self) -> dict:

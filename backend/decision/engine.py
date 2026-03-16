@@ -1,8 +1,15 @@
-"""Decision engine — decides APPROVE/REDACT/BLOCK/ESCALATE."""
+"""Decision engine — decides APPROVE / REDACT / BLOCK / ESCALATE.
+
+- APPROVE: No sensitive data; prompt forwarded as-is.
+- REDACT: PII detected; sensitive data masked, sanitized prompt forwarded.
+- BLOCK: Policy or risk prohibits; prompt not forwarded.
+- ESCALATE: High volume/severity; held for human review, not forwarded.
+(TRANSFORM is treated as REDACT: mask and forward.)
+"""
 from policy.engine import PolicyEngine
 
 _policy_engine = PolicyEngine()
-ACTION_ORDER = {"APPROVE": 0, "REDACT": 1, "TRANSFORM": 2, "BLOCK": 3, "ESCALATE": 4}
+ACTION_ORDER = {"APPROVE": 0, "REDACT": 1, "BLOCK": 2, "ESCALATE": 3}
 
 
 class DecisionEngine:
@@ -20,18 +27,20 @@ class DecisionEngine:
             score_based = "APPROVE"
         elif score_val <= 60:
             score_based = "REDACT"
-        elif score_val <= 80:
-            score_based = "TRANSFORM"
         elif score_val <= 95:
             score_based = "BLOCK"
         else:
             score_based = "ESCALATE"
+        # Normalize legacy TRANSFORM from policy to REDACT
+        if policy_action == "TRANSFORM":
+            policy_action = "REDACT"
 
-        final = score_based if ACTION_ORDER.get(score_based, 0) >= ACTION_ORDER.get(policy_action, 0) else policy_action
         final = max(
             [score_based, policy_action],
             key=lambda a: ACTION_ORDER.get(a, 0),
         )
+        if final == "TRANSFORM":
+            final = "REDACT"
 
         entities = detected_entities or []
         types_str = ", ".join(sorted(set(e.get("type", "") for e in entities))) or "—"
@@ -77,8 +86,6 @@ class DecisionEngine:
             return f"Critical PII detected ({types_str}). {policy_name or 'Policy'} prohibits this data in AI prompts. Prompt was not forwarded to protect sensitive information."
         if action == "ESCALATE":
             return f"Bulk PII detected ({n} entities). This volume of sensitive data requires human review before processing."
-        if action == "TRANSFORM":
-            return f"Moderate risk ({n} entities). Prompt will be transformed to remove sensitive specifics before forwarding."
         return "Governance decision applied."
 
     def _remediation(self, action: str, policy_names: list) -> str:
@@ -88,7 +95,7 @@ class DecisionEngine:
             if any("HR" in str(p) or "Employee" in str(p) for p in policy_names):
                 return "Do not include employee names with salary or review information. Ask general HR policy questions instead."
             return "Remove sensitive identifiers and try again."
-        if action in ("REDACT", "TRANSFORM"):
+        if action == "REDACT":
             return "To avoid automatic redaction, rephrase without specific names, email addresses, or financial figures. Use generic references."
         return ""
 

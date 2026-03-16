@@ -178,11 +178,13 @@ export default function TestPage() {
                 </div>
               )}
               <Dialog>
-                <DialogTrigger>
-                  <Button variant="outline" className="border-aegis-border">
-                    View Full Receipt
-                  </Button>
-                </DialogTrigger>
+                <DialogTrigger
+                  render={
+                    <Button variant="outline" className="border-aegis-border">
+                      View Full Receipt
+                    </Button>
+                  }
+                />
                 <DialogContent className="max-h-[90vh] max-w-2xl overflow-auto border-aegis-border bg-aegis-card">
                   <DialogHeader>
                     <DialogTitle>AEGIS Receipt (Test)</DialogTitle>

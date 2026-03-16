@@ -68,11 +68,13 @@ class PolicyEngine:
         return matched
 
     def get_recommended_action(self, matched_policies: list[dict]) -> str:
-        """Most severe action: ESCALATE > BLOCK > REDACT > APPROVE."""
-        order = {"ESCALATE": 4, "BLOCK": 3, "REDACT": 2, "APPROVE": 1}
+        """Most severe action: ESCALATE > BLOCK > REDACT > APPROVE. TRANSFORM treated as REDACT."""
+        order = {"ESCALATE": 4, "BLOCK": 3, "REDACT": 2, "TRANSFORM": 2, "APPROVE": 1}
         best = "APPROVE"
         for p in matched_policies or []:
             a = (p.get("action") or "APPROVE").upper()
+            if a == "TRANSFORM":
+                a = "REDACT"
             if order.get(a, 0) > order.get(best, 0):
                 best = a
         return best

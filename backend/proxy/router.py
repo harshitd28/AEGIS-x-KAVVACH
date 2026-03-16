@@ -171,26 +171,8 @@ async def chat_completions(
             if llm_response.get("error") and not llm_response.get("choices"):
                 llm_response = mock_llm_response(messages, model=model)
             forwarded = True
-        elif action == "REDACT":
-            sanitized_prompt, redaction_map = _redactor.redact(
-                prompt, detected_entities
-            )
-            modified = list(messages)
-            for i in range(len(modified) - 1, -1, -1):
-                if (modified[i].get("role") or "").lower() == "user":
-                    modified[i] = {**modified[i], "content": sanitized_prompt}
-                    break
-            llm_response = await forward_to_llm(
-                model=model,
-                messages=modified,
-                temperature=body.temperature,
-                max_tokens=body.max_tokens,
-            )
-            if llm_response.get("error") and not llm_response.get("choices"):
-                llm_response = mock_llm_response(modified, model=model)
-            forwarded = True
-        elif action == "TRANSFORM":
-            # Same as REDACT for now
+        elif action in ("REDACT", "TRANSFORM"):
+            # TRANSFORM normalized to REDACT: mask PII and forward
             sanitized_prompt, redaction_map = _redactor.redact(
                 prompt, detected_entities
             )
