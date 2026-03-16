@@ -59,17 +59,20 @@ export default function DashboardPage() {
   const [stats, setStats] = useState<Record<string,unknown>|null>(null);
   const [recent, setRecent] = useState<Record<string,unknown>[]>([]);
   const [timeline, setTimeline] = useState<{date:string;count:number;avg_risk:number}[]>([]);
+  const [heatmap, setHeatmap] = useState<{department:string;risk_category:string;count:number}[]>([]);
   const [loading, setLoading] = useState(true);
   const [overriding, setOverriding] = useState<string|null>(null);
 
   const load = useCallback(async () => {
     try {
-      const [s, r, t] = await Promise.all([
+      const [s, r, t, h] = await Promise.all([
         fetch(`${BASE}/api/dashboard/stats`).then(r=>r.json()),
         fetch(`${BASE}/api/dashboard/recent?limit=12`).then(r=>r.json()),
         fetch(`${BASE}/api/dashboard/timeline?days=7`).then(r=>r.json()),
+        fetch(`${BASE}/api/dashboard/heatmap`).then(r=>r.json()),
       ]);
       setStats(s); setRecent(Array.isArray(r)?r:[]); setTimeline(Array.isArray(t)?t:[]);
+      setHeatmap(Array.isArray(h)?h:[]);
     } catch { /* backend might be offline */ }
     finally { setLoading(false); }
   }, []);
@@ -93,7 +96,7 @@ export default function DashboardPage() {
   const riskData = ["NONE","LOW","MEDIUM","HIGH","CRITICAL"].map(n=>({name:n,count:riskDist[n]??0}));
 
   const depts = ["hr","finance","engineering","sales","legal","marketing"];
-  const heatmap = (stats?.heatmap_data as {department:string;risk_category:string;count:number}[]) ?? [];
+  const deptStats = (stats?.department_stats as Record<string,{total:number;avg_risk:number;blocked?:number}>) ?? {};
 
   if (loading) return (
     <div className="space-y-6">
@@ -205,13 +208,33 @@ export default function DashboardPage() {
         </ResponsiveContainer>
       </div>
 
+      {/* Department overview (live from stats) */}
+      {Object.keys(deptStats).length > 0 && (
+        <div className="card p-5">
+          <div className="mb-4">
+            <h3 className="text-sm font-bold text-white">By Department</h3>
+            <p className="text-xs text-[color:var(--aegis-text-muted)]">Live request counts and risk by department</p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {Object.entries(deptStats).map(([dept, d]) => (
+              <Link key={dept} href={`/dashboard/decisions?department=${encodeURIComponent(dept)}`}
+                className="px-4 py-2.5 rounded-xl border border-blue-500/15 hover:border-blue-500/30 bg-white/5 transition-all min-w-[120px]">
+                <div className="text-lg font-bold text-white">{Number(d?.total) ?? 0}</div>
+                <div className="text-xs text-gray-500 capitalize">{dept}</div>
+                <div className="text-xs text-gray-400 mt-0.5">avg risk {Number(d?.avg_risk ?? 0).toFixed(0)} · blocked {Number(d?.blocked) ?? 0}</div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Department heatmap + Live feed */}
       <div className="grid md:grid-cols-2 gap-6">
         {/* Heatmap */}
         <div className="card p-5">
           <div className="mb-4">
             <h3 className="text-sm font-bold text-white">Dept × Risk Heatmap</h3>
-            <p className="text-xs text-[color:var(--aegis-text-muted)]">Click cell to filter decisions</p>
+            <p className="text-xs text-[color:var(--aegis-text-muted)]">Entity types by department (live). Click cell to filter decisions</p>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
@@ -277,17 +300,19 @@ export default function DashboardPage() {
                     </div>
                   </div>
                 </Link>
-                <div className="flex items-center gap-2 px-3 py-2 border-t border-blue-500/5 bg-black/20">
-                  <span className="text-xs text-gray-600 mr-1">Override:</span>
-                  <button onClick={()=>override(String(d.id),"APPROVE")} disabled={overriding===String(d.id)}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-green-400 border border-green-500/25 hover:bg-green-500/10 disabled:opacity-40 transition-all">
-                    {overriding===String(d.id)?<svg className="w-3 h-3 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>:"✓"} Approve
-                  </button>
-                  <button onClick={()=>override(String(d.id),"BLOCK")} disabled={overriding===String(d.id)}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-red-400 border border-red-500/25 hover:bg-red-500/10 disabled:opacity-40 transition-all">
-                    ✕ Block
-                  </button>
-                </div>
+                {(Number(d.risk_score) ?? 0) >= 80 && (
+                  <div className="flex items-center gap-2 px-3 py-2 border-t border-blue-500/5 bg-black/20">
+                    <span className="text-xs text-gray-600 mr-1">Override (risk ≥ 80):</span>
+                    <button onClick={()=>override(String(d.id),"APPROVE")} disabled={overriding===String(d.id)}
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-green-400 border border-green-500/25 hover:bg-green-500/10 disabled:opacity-40 transition-all">
+                      {overriding===String(d.id)?<svg className="w-3 h-3 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>:"✓"} Approve
+                    </button>
+                    <button onClick={()=>override(String(d.id),"BLOCK")} disabled={overriding===String(d.id)}
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-red-400 border border-red-500/25 hover:bg-red-500/10 disabled:opacity-40 transition-all">
+                      ✕ Block
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
           </div>

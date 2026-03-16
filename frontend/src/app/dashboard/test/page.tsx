@@ -1,8 +1,20 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 
 const BASE = "http://localhost:8000";
+
+function getAuth(): { user?: string; department?: string } {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = localStorage.getItem("aegis_auth");
+    if (!raw) return {};
+    const data = JSON.parse(raw);
+    return { user: data?.user, department: (data?.department || "").toLowerCase() };
+  } catch {
+    return {};
+  }
+}
 
 const EXAMPLE_PROMPTS = [
   { label:"SSN Leak (BLOCK)", text:"Hi, can you help me verify this customer? Name: John Smith, SSN: 123-45-6789, DOB: 01/15/1985, Address: 123 Main St, Boston MA", dept:"finance" },
@@ -28,12 +40,19 @@ function ActionBadge({ action }: { action: string }) {
 }
 
 export default function TestPage() {
+  const auth = getAuth();
   const [prompt, setPrompt] = useState("");
-  const [dept, setDept] = useState("engineering");
-  const [user, setUser] = useState("demo_user");
+  const [dept, setDept] = useState(auth.department || "engineering");
+  const [userName, setUserName] = useState(auth.user || "Demo User");
   const [result, setResult] = useState<Record<string,unknown>|null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    const { user, department } = getAuth();
+    if (department) setDept(department);
+    if (user) setUserName(user);
+  }, []);
 
   const run = async () => {
     if (!prompt.trim()) return;
@@ -41,7 +60,12 @@ export default function TestPage() {
     try {
       const res = await fetch(`${BASE}/v1/chat/completions`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Aegis-User-Id": user, "X-Aegis-Department": dept, "X-Aegis-User-Name": `${dept.charAt(0).toUpperCase()+dept.slice(1)} User` },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Aegis-User-Id": userName.replace(/\s+/g, "_").toLowerCase(),
+          "X-Aegis-Department": dept,
+          "X-Aegis-User-Name": userName,
+        },
         body: JSON.stringify({ model:"gpt-4o-mini", messages:[{role:"user",content:prompt}], temperature:0.7, max_tokens:512 }),
       });
       const data = await res.json();
@@ -59,11 +83,18 @@ export default function TestPage() {
   const actionColor: Record<string,string> = { APPROVE:"#10b981", BLOCK:"#ef4444", REDACT:"#f59e0b", ESCALATE:"#f97316", TRANSFORM:"#8b5cf6" };
   const aColor = actionColor[action] ?? "#6b7280";
 
+  const isEmployee = auth.user && auth.department && ["hr", "finance", "engineering"].includes(auth.department);
+
   return (
     <div className="space-y-6 animate-fade-in">
       <div>
         <h1 className="text-2xl font-black text-white">Prompt Sandbox</h1>
         <p className="text-sm text-gray-500 mt-0.5">Send prompts through the AEGIS governance proxy and see real-time decisions</p>
+        {isEmployee && (
+          <p className="mt-2 text-xs text-blue-400 bg-blue-500/10 border border-blue-500/20 rounded-lg px-3 py-2 inline-block">
+            You’re prompting as <strong>{userName}</strong> ({dept}). Activity appears live on the CISO dashboard.
+          </p>
+        )}
       </div>
 
       {/* Example prompts */}
@@ -96,8 +127,8 @@ export default function TestPage() {
               </select>
             </div>
             <div>
-              <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider block mb-2">User ID</label>
-              <input value={user} onChange={e=>setUser(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-white/5 border border-gray-700/50 text-sm text-gray-300 focus:outline-none focus:border-blue-500/50 transition-all" />
+              <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider block mb-2">User name</label>
+              <input value={userName} onChange={e=>setUserName(e.target.value)} placeholder="Sent as X-Aegis-User-Name" className="w-full px-3 py-2 rounded-xl bg-white/5 border border-gray-700/50 text-sm text-gray-300 focus:outline-none focus:border-blue-500/50 transition-all" />
             </div>
             <button onClick={run} disabled={loading||!prompt.trim()}
               className="w-full py-3 rounded-xl font-bold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20">

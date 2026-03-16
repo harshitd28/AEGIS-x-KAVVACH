@@ -14,6 +14,7 @@ EntityType = Literal[
     "EMPLOYEE_ID",
     "API_KEY",
     "AADHAAR",
+    "SECRET",  # password/secret value (e.g. KEY=value)
 ]
 
 
@@ -50,6 +51,7 @@ def get_entity_severity(entity_type: str) -> int:
         "ORGANIZATION": 25,
         "API_KEY": 95,
         "AADHAAR": 95,
+        "SECRET": 98,
     }
     return m.get(entity_type.upper(), 50)
 
@@ -269,6 +271,74 @@ def detect_pii_regex(text: str) -> list[dict]:
             "detection_method": "REGEX",
             "start": s,
             "end": e,
+        })
+
+    # AWS Access Key ID (AKIA + 16 alphanumeric)
+    for m in re.finditer(r"\bAKIA[A-Z0-9]{16}\b", text):
+        s, e = m.start(), m.end()
+        if (s, e) in seen_spans:
+            continue
+        seen_spans.add((s, e))
+        results.append({
+            "type": "API_KEY",
+            "value": m.group(),
+            "confidence": 0.99,
+            "detection_method": "REGEX",
+            "start": s,
+            "end": e,
+        })
+
+    # GitHub token (ghp_ + 10+ chars)
+    for m in re.finditer(r"\bghp_[A-Za-z0-9]{10,}\b", text):
+        s, e = m.start(), m.end()
+        if (s, e) in seen_spans:
+            continue
+        seen_spans.add((s, e))
+        results.append({
+            "type": "API_KEY",
+            "value": m.group(),
+            "confidence": 0.99,
+            "detection_method": "REGEX",
+            "start": s,
+            "end": e,
+        })
+
+    # Env-style credentials: KEY=value — redact the value only
+    _cred_key_pattern = re.compile(
+        r"(?i)\b(PASSWORD|DB_PASSWORD|SECRET|API_TOKEN|API_SECRET|AWS_SECRET_ACCESS_KEY|AWS_ACCESS_KEY_ID)\s*=\s*([^\s\n]+)",
+        re.IGNORECASE,
+    )
+    for m in _cred_key_pattern.finditer(text):
+        val_start, val_end = m.start(2), m.end(2)
+        if (val_start, val_end) in seen_spans:
+            continue
+        seen_spans.add((val_start, val_end))
+        results.append({
+            "type": "SECRET",
+            "value": m.group(2),
+            "confidence": 0.95,
+            "detection_method": "REGEX",
+            "start": val_start,
+            "end": val_end,
+        })
+
+    # Password / secret in natural language: "password is x", "password: x", "passwd = x"
+    _pwd_natural = re.compile(
+        r"(?i)\b(?:password|passwd|pwd|secret|api[_-]?key)\s*(?::\s*|=\s*|is\s+)([^\s\n,;]+)",
+        re.IGNORECASE,
+    )
+    for m in _pwd_natural.finditer(text):
+        val_start, val_end = m.start(1), m.end(1)
+        if (val_start, val_end) in seen_spans:
+            continue
+        seen_spans.add((val_start, val_end))
+        results.append({
+            "type": "SECRET",
+            "value": m.group(1),
+            "confidence": 0.90,
+            "detection_method": "REGEX",
+            "start": val_start,
+            "end": val_end,
         })
 
     # API keys (simplified patterns)

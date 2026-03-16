@@ -32,6 +32,10 @@ def detect_pii(text: str) -> list[dict]:
             None,
         )
         if same_span:
+            # Never let NER overwrite regex-detected credentials
+            cred_types = ("API_KEY", "SECRET", "AWS_ACCESS_KEY")
+            if same_span.get("type") in cred_types and same_span.get("confidence", 0) >= 0.85:
+                continue
             if n["confidence"] <= same_span.get("confidence", 0):
                 continue
             merged.remove(same_span)

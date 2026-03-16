@@ -50,6 +50,9 @@ class Redactor:
             elif etype == "API_KEY":
                 counters["API_KEY"] += 1
                 token = f"[REDACTED_API_KEY_{counters['API_KEY']}]"
+            elif etype == "SECRET":
+                counters["SECRET"] += 1
+                token = f"[REDACTED_SECRET_{counters['SECRET']}]"
             elif etype == "EMPLOYEE_ID":
                 counters["EMPLOYEE_ID"] += 1
                 token = f"[EMPLOYEE_ID_{counters['EMPLOYEE_ID']}]"

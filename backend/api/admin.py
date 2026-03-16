@@ -3,8 +3,8 @@ import json
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from fastapi import APIRouter, File, HTTPException, UploadFile
+from pydantic import BaseModel, Field
 
 from detection.hybrid_detector import detect_pii
 from policy.engine import PolicyEngine
@@ -37,6 +37,17 @@ class TestPromptBody(BaseModel):
     user_name: str = "Demo User"
 
 
+class PolicyCreateBody(BaseModel):
+    id: str | None = None
+    name: str
+    department: str = "*"
+    description: str = ""
+    rules: list[dict] = Field(default_factory=list)
+    action: str = "APPROVE"
+    severity: str = "MEDIUM"
+    active: bool = True
+
+
 @router.get("/policies")
 def list_policies():
     """All governance policies."""
@@ -65,6 +76,85 @@ def get_policy(policy_id: str):
         if p.get("id") == policy_id:
             return p
     raise HTTPException(status_code=404, detail="Policy not found")
+
+
+@router.post("/policies")
+def create_or_update_policy(body: PolicyCreateBody):
+    """Create or update a policy. If id is provided and exists, update; else create."""
+    try:
+        from storage.database import get_database
+        db = get_database()
+        policy_id = body.id or f"pol_{uuid.uuid4().hex[:12]}"
+        policy = {
+            "id": policy_id,
+            "name": body.name,
+            "department": body.department or "*",
+            "description": body.description or "",
+            "rules": body.rules or [],
+            "severity": (body.severity or "MEDIUM").upper(),
+            "action": (body.action or "APPROVE").upper(),
+            "active": body.active,
+        }
+        db.store_policy(policy)
+        return policy
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.delete("/policies/{policy_id}")
+def delete_policy(policy_id: str):
+    """Remove a policy by id."""
+    try:
+        from storage.database import get_database
+        ok = get_database().delete_policy(policy_id)
+        if not ok:
+            raise HTTPException(status_code=404, detail="Policy not found")
+        return {"ok": True, "id": policy_id}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/policies/upload")
+async def upload_policies(file: UploadFile = File(...)):
+    """Upload a JSON file with a 'policies' array to add/replace policies. Each policy must have id, name, department, description, rules, action, severity, active."""
+    if not file.filename or not file.filename.lower().endswith(".json"):
+        raise HTTPException(status_code=400, detail="File must be a .json file")
+    try:
+        content = await file.read()
+        data = json.loads(content.decode("utf-8"))
+        policies = data.get("policies") if isinstance(data, dict) else (data if isinstance(data, list) else [])
+        if not policies:
+            raise HTTPException(status_code=400, detail="JSON must contain a 'policies' array with at least one policy")
+    except json.JSONDecodeError as e:
+        raise HTTPException(status_code=400, detail=f"Invalid JSON: {e}")
+    try:
+        from storage.database import get_database
+        db = get_database()
+        for p in policies:
+            if not isinstance(p, dict):
+                continue
+            pid = p.get("id") or f"pol_upload_{uuid.uuid4().hex[:8]}"
+            db.store_policy({
+                "id": pid,
+                "name": p.get("name", "Unnamed"),
+                "department": p.get("department", "*"),
+                "description": p.get("description", ""),
+                "rules": p.get("rules", []),
+                "severity": p.get("severity", "MEDIUM"),
+                "action": p.get("action", "APPROVE"),
+                "active": p.get("active", True),
+            })
+        return {"ok": True, "count": len(policies)}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/departments-list")
+def list_departments_options():
+    """Simple list of department ids for policy form."""
+    return [d["id"] for d in DEPARTMENTS] + ["*"]
 
 
 @router.post("/test-prompt")

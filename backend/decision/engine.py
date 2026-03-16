@@ -35,11 +35,14 @@ class DecisionEngine:
         if policy_action == "TRANSFORM":
             policy_action = "REDACT"
 
+        # Never send raw PII to the LLM: if we detected any entity, minimum action is REDACT
         final = max(
             [score_based, policy_action],
             key=lambda a: ACTION_ORDER.get(a, 0),
         )
         if final == "TRANSFORM":
+            final = "REDACT"
+        if (detected_entities or []) and final == "APPROVE":
             final = "REDACT"
 
         entities = detected_entities or []

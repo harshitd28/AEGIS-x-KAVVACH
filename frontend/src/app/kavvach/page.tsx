@@ -1,7 +1,31 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { Loader2, Mic, Plus, Shield } from "lucide-react";
+
+function getTimeBasedGreeting(): string {
+  if (typeof window === "undefined") return "Good day";
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
+
+function getDisplayName(): string {
+  if (typeof window === "undefined") return "there";
+  try {
+    const raw = localStorage.getItem("aegis_auth") || localStorage.getItem("aegis_user");
+    if (!raw) return "there";
+    const data = JSON.parse(raw);
+    const name = data?.user?.name ?? data?.name;
+    if (typeof name === "string" && name.trim()) return name.trim();
+  } catch {
+    // ignore
+  }
+  return "there";
+}
 
 type GovernanceMetadata = {
   request_id: string;
@@ -28,6 +52,31 @@ const MODELS = [
 ];
 
 export default function KavvachPage() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const logsHref = pathname?.startsWith("/dashboard") ? "/dashboard/kavvach/logs" : "/kavvach/logs";
+
+  // When on standalone /kavvach, check auth and redirect to dashboard so sidebar is always visible for logged-in users
+  const [standaloneChecked, setStandaloneChecked] = useState(pathname?.startsWith("/dashboard") ?? true);
+  useEffect(() => {
+    if (pathname?.startsWith("/dashboard")) {
+      setStandaloneChecked(true);
+      return;
+    }
+    if (typeof window === "undefined") return;
+    const raw = localStorage.getItem("aegis_auth");
+    if (raw) {
+      try {
+        JSON.parse(raw);
+        router.replace("/dashboard/kavvach");
+        return;
+      } catch {
+        // ignore invalid auth
+      }
+    }
+    setStandaloneChecked(true);
+  }, [pathname, router]);
+
   const [prompt, setPrompt] = useState("");
   const [model, setModel] = useState("gemini-flash-latest");
   const [openModelMenu, setOpenModelMenu] = useState(false);
@@ -40,15 +89,17 @@ export default function KavvachPage() {
     result?.llm_response?.choices?.[0]?.message?.content ??
     "Model output will appear here once you send a prompt.";
 
-  // Live PII warning: match patterns that backend would redact (API keys, EMP-ID, Aadhaar, Indian phone, ₹)
+  // Live PII warning: match patterns that backend would redact
   const containsSensitiveSecret = (() => {
     if (!prompt.trim()) return false;
     const p = prompt;
-    if (/AIza[0-9A-Za-z_-]{30,}|sk-[A-Za-z0-9]{20,}|[A-Za-z0-9_-]{32,}/.test(p)) return true;
+    if (/AIza[0-9A-Za-z_-]{30,}|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{10,}|AKIA[A-Z0-9]{16}/.test(p)) return true;
+    if (/(?:PASSWORD|DB_PASSWORD|SECRET|API_TOKEN|AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY)\s*=\s*\S+/i.test(p)) return true;
+    if (/[A-Za-z0-9_-]{32,}/.test(p)) return true;
     if (/\bEMP[-_][A-Za-z0-9]+/i.test(p)) return true;
-    if (/\d{4}\s?\d{4}\s?\d{4}/.test(p)) return true; // Aadhaar-like
-    if (/\b[6-9]\d{9}\b/.test(p)) return true; // Indian 10-digit phone
-    if (/₹\d/.test(p)) return true; // Rupee amount
+    if (/\d{4}\s?\d{4}\s?\d{4}/.test(p)) return true;
+    if (/\b[6-9]\d{9}\b/.test(p)) return true;
+    if (/₹\d/.test(p)) return true;
     return false;
   })();
 
@@ -69,7 +120,7 @@ export default function KavvachPage() {
           model,
           messages: [{ role: "user", content: prompt }],
           temperature: 0.7,
-          max_tokens: 512,
+          max_tokens: 2048,
         }),
       });
       if (!res.ok) throw new Error(`Backend returned ${res.status}`);
@@ -87,6 +138,12 @@ export default function KavvachPage() {
   };
 
   const activeModel = MODELS.find((m) => m.id === model) ?? MODELS[0];
+  const [greeting, setGreeting] = useState("Good day");
+  const [displayName, setDisplayName] = useState("there");
+  useEffect(() => {
+    setGreeting(getTimeBasedGreeting());
+    setDisplayName(getDisplayName());
+  }, []);
 
   const decision = gm?.decision ?? "—";
   const riskBadge =
@@ -97,6 +154,18 @@ export default function KavvachPage() {
         : gm
           ? { label: "Low", cls: "text-[#A7F3D0] bg-[rgba(16,185,129,0.14)] border-[rgba(16,185,129,0.24)]" }
           : null;
+
+  // On standalone /kavvach, wait for auth check so we can redirect to dashboard (with sidebar) without flashing full page
+  if (!standaloneChecked && pathname && !pathname.startsWith("/dashboard")) {
+    return (
+      <div className="min-h-screen w-full flex items-center justify-center bg-[#0A0A0A]">
+        <div className="text-center">
+          <div className="inline-block w-8 h-8 border-2 border-[#FF7A00]/30 border-t-[#FF7A00] rounded-full animate-spin mb-3" />
+          <p className="text-sm text-[#8E8E8E]">Opening Kavvach…</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -119,14 +188,12 @@ export default function KavvachPage() {
             </span>
           </div>
           <div className="flex items-center gap-2 text-xs">
-            {["Dashboard", "Logs", "Admin"].map((item) => (
-              <button
-                key={item}
-                className="rounded-full bg-[#151515] px-3 py-1.5 text-[11px] text-[#B8B8B8] border border-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.10)] hover:text-[#F5F5F5] transition-colors"
-              >
-                {item}
-              </button>
-            ))}
+            <Link
+              href={logsHref}
+              className="rounded-full bg-[#151515] px-3 py-1.5 text-[11px] text-[#B8B8B8] border border-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.10)] hover:text-[#F5F5F5] transition-colors"
+            >
+              Logs
+            </Link>
             <button className="ml-2 flex items-center gap-2 rounded-full bg-[#151515] px-2.5 py-1.5 border border-[rgba(255,255,255,0.10)]">
               <span className="h-6 w-6 rounded-full bg-[#FF7A00] text-[10px] font-semibold text-white flex items-center justify-center">
                 H
@@ -142,10 +209,10 @@ export default function KavvachPage() {
       {/* Centered content */}
       <main className="flex-1 flex items-center justify-center">
         <div className="w-full max-w-3xl px-4 pb-16 pt-4 text-center">
-          {/* Greeting */}
+          {/* Greeting — time-based + dynamic name */}
           <div className="mb-6">
             <h1 className="text-2xl md:text-3xl font-semibold text-[#F5F5F5] mb-1">
-              Good afternoon, Harshit
+              {greeting}, {displayName}
             </h1>
             <p className="text-sm text-[#8E8E8E]">
               Secure AI access with governance built in.
@@ -242,7 +309,7 @@ export default function KavvachPage() {
             <div className="mt-4 rounded-xl border border-[rgba(248,113,113,0.65)] bg-[rgba(127,29,29,0.90)] px-3 py-3 text-[11px] text-left text-[#FEE2E2]">
               <div className="font-semibold mb-1">⚠ Sensitive data detected</div>
               <p className="mb-0">
-                Your message contains data we treat as sensitive (e.g. IDs, phone, salary, Aadhaar, API keys).
+                Your message contains data we treat as sensitive (IDs, phone, salary, Aadhaar, API keys, passwords).
                 It will be <strong>redacted before sending</strong> to the model. Do not share real secrets here.
               </p>
             </div>
@@ -325,24 +392,6 @@ export default function KavvachPage() {
             {error && (
               <div className="mt-3 text-[11px] text-[#FCA5A5]">
                 Backend error: {error}
-              </div>
-            )}
-
-            {containsSensitiveSecret && (
-              <div className="mt-4 rounded-xl border border-[rgba(248,113,113,0.65)] bg-[rgba(127,29,29,0.90)] px-3 py-3 text-[11px] text-left text-[#FEE2E2]">
-                <div className="font-semibold mb-1">
-                  ⚠ IMPORTANT SECURITY WARNING
-                </div>
-                <p className="mb-1">
-                  It looks like you have pasted something that resembles an API
-                  key or other secret. These should never be shared with an LLM
-                  or external party.
-                </p>
-                <p className="mb-1">
-                  Kavvach will automatically filter and redact detected secrets
-                  before sending your request to the model, but you should still
-                  rotate this key and avoid sharing it again.
-                </p>
               </div>
             )}
           </div>

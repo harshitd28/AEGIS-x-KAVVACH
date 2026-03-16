@@ -129,16 +129,7 @@ def list_decisions(
     return out[:limit]
 
 
-# ─── SSE + Heatmap endpoints ─────────────────────────────────────
-
-@router.get("/dashboard/heatmap")
-def get_heatmap():
-    """Department x risk category heatmap data."""
-    try:
-        return db.get_heatmap_data()
-    except Exception:
-        return []
-
+# ─── SSE ─────────────────────────────────────────────────────────
 
 import asyncio
 import json

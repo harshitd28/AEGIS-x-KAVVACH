@@ -8,6 +8,18 @@ logger = logging.getLogger(__name__)
 POLICIES_PATH = Path(__file__).resolve().parent / "policies.json"
 
 
+def _get_policies_from_db() -> list[dict]:
+    """Load policies from database if available."""
+    try:
+        from storage.database import get_database
+        db_policies = get_database().get_all_policies()
+        if db_policies:
+            return db_policies
+    except Exception as e:
+        logger.debug("Could not load policies from DB: %s", e)
+    return []
+
+
 class PolicyEngine:
     _instance = None
 
@@ -28,19 +40,28 @@ class PolicyEngine:
             logger.warning("Failed to load policies.json: %s", e)
             self._policies = []
 
+    def _policies_source(self) -> list[dict]:
+        """Return current policies: DB first, then file fallback."""
+        db = _get_policies_from_db()
+        if db:
+            return db
+        return self._policies
+
     def evaluate(
         self, prompt: str, department: str, detected_entities: list[dict]
     ) -> list[dict]:
         """Return list of matched policies (active, applicable to department, all rules satisfied)."""
+        policies = self._policies_source()
         applicable = [
-            p for p in self._policies
-            if p.get("active", True) and (p.get("department") == "*" or p.get("department") == department)
+            p for p in policies
+            if p.get("active", True) and (p.get("department") == "*" or (p.get("department") or "").lower() == (department or "").lower())
         ]
         matched = []
         prompt_lower = (prompt or "").lower()
         entity_types = {e.get("type") for e in (detected_entities or []) if e.get("type")}
         n_entities = len(detected_entities or [])
 
+        # When any PII is detected but no policy matched, treat as "any PII → redact" so we never approve raw PII
         for p in applicable:
             rules = p.get("rules") or []
             if not rules:
@@ -81,8 +102,9 @@ class PolicyEngine:
 
     def get_policies_by_department(self, department: str) -> list[dict]:
         """All policies applicable to department (including global *)."""
+        policies = self._policies_source()
         return [
-            p for p in self._policies
+            p for p in policies
             if p.get("active", True) and (p.get("department") == "*" or p.get("department") == department)
         ]
 

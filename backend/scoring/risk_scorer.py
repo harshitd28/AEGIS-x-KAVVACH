@@ -97,6 +97,14 @@ class RiskScorer:
             overall = max(overall, 85)
             floor_override = True
             floor_reason = floor_reason or "Credit card detected"
+        if any((e.get("type") or "").upper() in ("SECRET", "API_KEY") for e in entities):
+            overall = max(overall, 85)
+            floor_override = True
+            floor_reason = floor_reason or "Credentials detected"
+        if any((e.get("type") or "").upper() == "EMAIL" for e in entities) and overall < 40:
+            overall = max(overall, 40)
+            floor_override = True
+            floor_reason = floor_reason or "Email detected"
         if len(entities) > 5:
             overall = max(overall, 80)
             floor_override = True

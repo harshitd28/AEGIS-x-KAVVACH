@@ -29,13 +29,19 @@ function RiskGauge({ score }: { score: number }) {
 function EntityTag({ type, value }: { type: string; value: string }) {
   const colors: Record<string, { bg: string; text: string; border: string }> = {
     SSN: { bg:"rgba(239,68,68,0.15)", text:"#ef4444", border:"rgba(239,68,68,0.3)" },
+    EMAIL: { bg:"rgba(59,130,246,0.15)", text:"#60a5fa", border:"rgba(59,130,246,0.3)" },
     EMAIL_ADDRESS: { bg:"rgba(59,130,246,0.15)", text:"#60a5fa", border:"rgba(59,130,246,0.3)" },
+    PHONE: { bg:"rgba(245,158,11,0.15)", text:"#f59e0b", border:"rgba(245,158,11,0.3)" },
     PHONE_NUMBER: { bg:"rgba(245,158,11,0.15)", text:"#f59e0b", border:"rgba(245,158,11,0.3)" },
     PERSON: { bg:"rgba(139,92,246,0.15)", text:"#a78bfa", border:"rgba(139,92,246,0.3)" },
     CREDIT_CARD: { bg:"rgba(249,115,22,0.15)", text:"#fb923c", border:"rgba(249,115,22,0.3)" },
     FINANCIAL: { bg:"rgba(16,185,129,0.15)", text:"#34d399", border:"rgba(16,185,129,0.3)" },
+    AADHAAR: { bg:"rgba(239,68,68,0.15)", text:"#f87171", border:"rgba(239,68,68,0.3)" },
+    API_KEY: { bg:"rgba(220,38,38,0.15)", text:"#fca5a5", border:"rgba(220,38,38,0.3)" },
+    SECRET: { bg:"rgba(220,38,38,0.15)", text:"#fca5a5", border:"rgba(220,38,38,0.3)" },
+    EMPLOYEE_ID: { bg:"rgba(99,102,241,0.15)", text:"#a5b4fc", border:"rgba(99,102,241,0.3)" },
   };
-  const safeType = type || "UNKNOWN";
+  const safeType = (type || "UNKNOWN").toUpperCase();
   const style = colors[safeType] ?? { bg:"rgba(100,116,139,0.15)", text:"#94a3b8", border:"rgba(100,116,139,0.3)" };
   return (
     <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium"
@@ -107,12 +113,18 @@ export default function ReceiptPage() {
   const user = (data.user as Record<string,unknown>) ?? {};
   const pa = (data.prompt_analysis as Record<string,unknown>) ?? {};
   const meta = (data.audit_metadata as Record<string,unknown>) ?? {};
-  const entities = (pa.detected_entities as {entity_type:string;text:string;score:number}[]) ?? [];
+  const rawEntities = (pa.detected_entities as { type?: string; entity_type?: string; value_preview?: string; text?: string; score?: number }[]) ?? [];
+  const entities = rawEntities.map((e) => ({
+    type: e.type ?? e.entity_type ?? "UNKNOWN",
+    value: e.value_preview ?? e.text ?? "[REDACTED]",
+  }));
   const policy = (data.policy_evaluation as Record<string,unknown>) ?? {};
   const matchedPolicies = (policy.matched_policies as {name:string;department:string;action:string;reason?:string}[]) ?? [];
+  const originalPrompt = String((data as Record<string,unknown>).original_prompt ?? "");
 
   const action = String(dec.action ?? "");
   const score = Number(risk.overall_score ?? 0);
+  const showOverride = score >= 80;
   const actionColor: Record<string, string> = { APPROVE:"#10b981", BLOCK:"#ef4444", REDACT:"#f59e0b", ESCALATE:"#f97316", TRANSFORM:"#8b5cf6" };
   const aColor = actionColor[action] ?? "#6b7280";
 
@@ -184,7 +196,7 @@ export default function ReceiptPage() {
               ) : (
                 <div className="flex flex-wrap gap-2">
                   {entities.map((e, i) => (
-                    <EntityTag key={i} type={e.entity_type} value={e.text ?? "[REDACTED]"} />
+                    <EntityTag key={i} type={e.type} value={e.value} />
                   ))}
                 </div>
               )}
@@ -235,7 +247,14 @@ export default function ReceiptPage() {
           {/* Prompt info */}
           <Section title="Prompt Analysis" icon="📝">
             <div className="space-y-3">
-              <KV label="Preview" value={String(pa.original_prompt_hash ?? data.prompt_preview ?? "—").slice(0,200)} />
+              {originalPrompt && (
+                <div>
+                  <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-2">User prompt</div>
+                  <div className="p-3 rounded-xl bg-white/3 border border-gray-700/30 text-xs text-gray-300 font-mono break-words whitespace-pre-wrap">
+                    {originalPrompt}
+                  </div>
+                </div>
+              )}
               <KV label="Entity Count" value={String(pa.entity_count ?? entities.length)} />
               <KV label="Model" value={String(meta.model ?? "—")} />
               <KV label="Processing" value={`${meta.processing_time_ms ?? "—"} ms`} />
@@ -264,23 +283,25 @@ export default function ReceiptPage() {
             </div>
           </Section>
 
-          {/* Override actions */}
-          <div className="border-t border-blue-500/8 pt-6">
-            <h3 className="text-sm font-bold text-gray-400 mb-4 uppercase tracking-wider">Human Override</h3>
-            <div className="flex items-center gap-3 flex-wrap">
-              <button onClick={()=>override("APPROVE")} disabled={overriding!==null}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-green-400 border border-green-500/30 hover:bg-green-500/10 disabled:opacity-40 transition-all">
-                {overriding==="APPROVE"?<svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>:"✓"}
-                Override → APPROVE
-              </button>
-              <button onClick={()=>override("BLOCK")} disabled={overriding!==null}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-red-400 border border-red-500/30 hover:bg-red-500/10 disabled:opacity-40 transition-all">
-                {overriding==="BLOCK"?<svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>:"🚫"}
-                Override → BLOCK
-              </button>
-              <span className="text-xs text-gray-600">Overrides are logged in the audit trail</span>
+          {/* Override actions — only for high risk (≥80) */}
+          {showOverride && (
+            <div className="border-t border-blue-500/8 pt-6">
+              <h3 className="text-sm font-bold text-gray-400 mb-4 uppercase tracking-wider">Human Override (risk ≥ 80)</h3>
+              <div className="flex items-center gap-3 flex-wrap">
+                <button onClick={()=>override("APPROVE")} disabled={overriding!==null}
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-green-400 border border-green-500/30 hover:bg-green-500/10 disabled:opacity-40 transition-all">
+                  {overriding==="APPROVE"?<svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>:"✓"}
+                  Override → APPROVE
+                </button>
+                <button onClick={()=>override("BLOCK")} disabled={overriding!==null}
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-red-400 border border-red-500/30 hover:bg-red-500/10 disabled:opacity-40 transition-all">
+                  {overriding==="BLOCK"?<svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>:"🚫"}
+                  Override → BLOCK
+                </button>
+                <span className="text-xs text-gray-600">Overrides are logged in the audit trail</span>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
     </div>

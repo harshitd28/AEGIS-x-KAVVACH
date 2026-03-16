@@ -48,14 +48,35 @@ const USERS = [
     password: "AEGIS@2025",
     name: "Alex Admin",
     role: "Admin",
-    department: "Engineering",
+    department: "engineering",
   },
   {
     email: "ciso@company.com",
     password: "Shield@2025",
     name: "Chris CISO",
     role: "CISO",
-    department: "Security",
+    department: "security",
+  },
+  {
+    email: "hr@company.com",
+    password: "HR@demo2025",
+    name: "Priya (HR)",
+    role: "Employee",
+    department: "hr",
+  },
+  {
+    email: "finance@company.com",
+    password: "Finance@demo2025",
+    name: "Raj (Finance)",
+    role: "Employee",
+    department: "finance",
+  },
+  {
+    email: "eng@company.com",
+    password: "Eng@demo2025",
+    name: "Sam (Engineering)",
+    role: "Employee",
+    department: "engineering",
   },
 ];
 

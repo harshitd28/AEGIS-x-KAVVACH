@@ -1,6 +1,16 @@
 {
   "policies": [
     {
+      "id": "pol_global_000",
+      "name": "Any PII Redaction",
+      "department": "*",
+      "description": "Redact any prompt that contains at least one detected PII entity (email, phone, secret, etc.)",
+      "rules": [{"type": "entity_count_exceeds", "threshold": 0}],
+      "action": "REDACT",
+      "severity": "MEDIUM",
+      "active": true
+    },
+    {
       "id": "pol_global_001",
       "name": "SSN Protection",
       "department": "*",

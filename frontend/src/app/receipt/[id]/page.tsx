@@ -79,6 +79,7 @@ export default function ReceiptPage() {
   const breakdown = (risk.breakdown as Record<string, { raw?: number; weighted?: number }>) || {};
   const cfg = ACTION_CONFIG[action] ?? ACTION_CONFIG.APPROVE;
   const Icon = cfg.icon;
+  const showOverride = score >= 80;
 
   const promptAnalysis = (data.prompt_analysis || {}) as Record<string, any>;
   const entities = (promptAnalysis.detected_entities as { type: string }[]) || [];
@@ -123,6 +124,7 @@ export default function ReceiptPage() {
           </div>
           <div className="flex items-center gap-3">
             <Badge className="text-base px-4 py-1.5">{action}{isOverride ? " (overridden)" : ""}</Badge>
+            {showOverride && (
             <div className="flex gap-2">
               <Button
                 size="sm"
@@ -145,6 +147,7 @@ export default function ReceiptPage() {
                 Override → Block
               </Button>
             </div>
+          )}
           </div>
         </div>
       </div>

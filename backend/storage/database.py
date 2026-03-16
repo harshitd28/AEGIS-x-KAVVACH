@@ -153,15 +153,16 @@ class Database:
         try:
             with self._conn() as c:
                 row = c.execute(
-                    "SELECT receipt, override_action, override_reason, override_at FROM decisions WHERE request_id = ?",
+                    "SELECT receipt, original_prompt, override_action, override_reason, override_at FROM decisions WHERE request_id = ?",
                     (request_id,),
                 ).fetchone()
                 if row:
                     rec = json.loads(row[0])
-                    if row[1]:  # override_action
+                    if row[2]:  # override_action
                         if "decision" not in rec:
                             rec["decision"] = {}
-                        rec["decision"] = {**(rec.get("decision") or {}), "action": row[1], "override_reason": row[2], "override_at": row[3]}
+                        rec["decision"] = {**(rec.get("decision") or {}), "action": row[2], "override_reason": row[3], "override_at": row[4]}
+                    rec["original_prompt"] = row[1] or ""
                     return rec
         except Exception as e:
             logger.warning("get_decision: %s", e)
@@ -365,6 +366,16 @@ class Database:
         except Exception as e:
             logger.warning("get_all_policies: %s", e)
         return []
+
+    def delete_policy(self, policy_id: str) -> bool:
+        """Remove a policy by id. Returns True if deleted."""
+        try:
+            with self._conn() as c:
+                cur = c.execute("DELETE FROM policies WHERE id = ?", (policy_id,))
+                return cur.rowcount > 0
+        except Exception as e:
+            logger.warning("delete_policy: %s", e)
+        return False
 
 
 def get_database() -> Database:
