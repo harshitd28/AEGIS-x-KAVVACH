@@ -1,0 +1,116 @@
+{
+  "policies": [
+    {
+      "id": "pol_global_001",
+      "name": "SSN Protection",
+      "department": "*",
+      "description": "Block any prompt containing Social Security Numbers",
+      "rules": [{"type": "entity_present", "entity_type": "SSN"}],
+      "action": "BLOCK",
+      "severity": "CRITICAL",
+      "active": true
+    },
+    {
+      "id": "pol_global_002",
+      "name": "Credit Card Protection",
+      "department": "*",
+      "description": "Block any prompt containing credit card numbers",
+      "rules": [{"type": "entity_present", "entity_type": "CREDIT_CARD"}],
+      "action": "BLOCK",
+      "severity": "CRITICAL",
+      "active": true
+    },
+    {
+      "id": "pol_global_003",
+      "name": "Bulk PII Protection",
+      "department": "*",
+      "description": "Escalate when more than 5 PII entities detected in a single prompt",
+      "rules": [{"type": "entity_count_exceeds", "threshold": 5}],
+      "action": "ESCALATE",
+      "severity": "HIGH",
+      "active": true
+    },
+    {
+      "id": "pol_global_004",
+      "name": "Email & Phone Redaction",
+      "department": "*",
+      "description": "Redact email addresses and phone numbers from prompts",
+      "rules": [
+        {"type": "entity_present", "entity_type": "EMAIL"},
+        {"type": "entity_present", "entity_type": "PHONE"}
+      ],
+      "action": "REDACT",
+      "severity": "MEDIUM",
+      "active": true
+    },
+    {
+      "id": "pol_hr_001",
+      "name": "HR Employee Data Protection",
+      "department": "hr",
+      "description": "Block HR prompts containing employee personal data with salary or review keywords",
+      "rules": [
+        {"type": "entity_present", "entity_type": "PERSON"},
+        {"type": "keyword_match", "keywords": ["salary", "compensation", "performance review", "termination", "PIP", "disciplinary", "severance"]}
+      ],
+      "action": "BLOCK",
+      "severity": "HIGH",
+      "active": true
+    },
+    {
+      "id": "pol_hr_002",
+      "name": "HR Medical Data Protection",
+      "department": "hr",
+      "description": "Block any HR prompt with medical information",
+      "rules": [{"type": "keyword_match", "keywords": ["medical", "diagnosis", "prescription", "HIPAA", "disability", "health condition"]}],
+      "action": "BLOCK",
+      "severity": "CRITICAL",
+      "active": true
+    },
+    {
+      "id": "pol_fin_001",
+      "name": "Finance Revenue Protection",
+      "department": "finance",
+      "description": "Redact financial figures and revenue data from Finance department prompts",
+      "rules": [
+        {"type": "entity_present", "entity_type": "FINANCIAL"},
+        {"type": "keyword_match", "keywords": ["revenue", "profit", "earnings", "forecast", "valuation", "acquisition"]}
+      ],
+      "action": "REDACT",
+      "severity": "HIGH",
+      "active": true
+    },
+    {
+      "id": "pol_fin_002",
+      "name": "Finance Client Data Protection",
+      "department": "finance",
+      "description": "Redact client names and account details in Finance prompts",
+      "rules": [
+        {"type": "entity_present", "entity_type": "PERSON"},
+        {"type": "keyword_match", "keywords": ["client", "account", "portfolio", "investment", "transaction"]}
+      ],
+      "action": "REDACT",
+      "severity": "MEDIUM",
+      "active": true
+    },
+    {
+      "id": "pol_eng_001",
+      "name": "Engineering Source Code Protection",
+      "department": "engineering",
+      "description": "Redact proprietary identifiers from Engineering prompts containing code",
+      "rules": [{"type": "keyword_match", "keywords": ["API_KEY", "SECRET", "password", "token", "private_key", "credentials", "aws_access"]}],
+      "action": "REDACT",
+      "severity": "HIGH",
+      "active": true
+    },
+    {
+      "id": "pol_eng_002",
+      "name": "Engineering IP Protection",
+      "department": "engineering",
+      "description": "Flag prompts containing proprietary algorithm or architecture details",
+      "rules": [{"type": "keyword_match", "keywords": ["proprietary", "trade secret", "patent pending", "internal only", "confidential architecture"]}],
+      "action": "REDACT",
+      "severity": "MEDIUM",
+      "active": true
+    }
+  ]
+}
