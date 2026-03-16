@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
+import { API_BASE } from "@/lib/api";
 
 function AegisLogo({ size = 32 }: { size?: number }) {
   return (
@@ -21,11 +22,15 @@ function AegisLogo({ size = 32 }: { size?: number }) {
   );
 }
 
-const NAV_ITEMS = [
+const NAV_FULL = [
   { href:"/dashboard", label:"Overview", icon:<svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>, exact:true },
   { href:"/dashboard/decisions", label:"Decisions", icon:<svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg> },
   { href:"/dashboard/kavvach", label:"Kavvach Console", icon:<svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 9-8 9s-8-4-8-9V7l8-4z"/><path d="M9 12l2 2 4-4"/></svg> },
+  { href:"/dashboard/kavvach/logs", label:"Logs", icon:<svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg> },
   { href:"/dashboard/policies", label:"Policies", icon:<svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> },
+];
+const NAV_EMPLOYEE = [
+  { href:"/dashboard/kavvach", label:"Kavvach", icon:<svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 9-8 9s-8-4-8-9V7l8-4z"/><path d="M9 12l2 2 4-4"/></svg> },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -44,8 +49,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, [router]);
 
   useEffect(() => {
-    fetch("http://localhost:8000/api/health").then(r=>r.ok?setBackendOk(true):setBackendOk(false)).catch(()=>setBackendOk(false));
-    const t = setInterval(()=>fetch("http://localhost:8000/api/health").then(r=>setBackendOk(r.ok)).catch(()=>setBackendOk(false)),15000);
+    fetch(`${API_BASE}/api/health`).then(r=>r.ok?setBackendOk(true):setBackendOk(false)).catch(()=>setBackendOk(false));
+    const t = setInterval(()=>fetch(`${API_BASE}/api/health`).then(r=>setBackendOk(r.ok)).catch(()=>setBackendOk(false)),15000);
     return ()=>clearInterval(t);
   }, []);
 
@@ -55,6 +60,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   };
 
   const isActive = (href: string, exact?: boolean) => exact ? pathname === href : pathname.startsWith(href) && (href !== "/dashboard" || pathname === "/dashboard");
+  const isEmployee = (user?.role || "").toLowerCase() === "employee";
+  const navItems = isEmployee ? NAV_EMPLOYEE : NAV_FULL;
+
+  useEffect(() => {
+    if (user && isEmployee && pathname === "/dashboard") router.replace("/dashboard/kavvach");
+    if (user && isEmployee && pathname === "/dashboard/kavvach/logs") router.replace("/dashboard/kavvach");
+  }, [user, isEmployee, pathname, router]);
 
   if (!user) return (
     <div className="min-h-screen flex items-center justify-center bg-[color:var(--aegis-bg)]">
@@ -77,7 +89,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
         {/* Nav */}
         <nav className="flex-1 py-4 px-3 space-y-1 overflow-y-auto">
-          {NAV_ITEMS.map(item => (
+          {navItems.map(item => (
             <Link
               key={item.href}
               href={item.href}
@@ -141,7 +153,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </button>
             <div>
               <div className="text-sm font-semibold text-[color:var(--aegis-text)]">
-                {NAV_ITEMS.find(n => isActive(n.href, n.exact))?.label ?? "Dashboard"}
+                {navItems.find(n => isActive(n.href, (n as { exact?: boolean }).exact))?.label ?? "Dashboard"}
               </div>
               <div className="text-xs text-[color:var(--aegis-text-muted)]">AEGIS · AI Governance Console</div>
             </div>

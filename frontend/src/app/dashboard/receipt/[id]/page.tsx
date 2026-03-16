@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { format } from "date-fns";
 
-const BASE = "http://localhost:8000";
+import { API_BASE } from "@/lib/api";
+const BASE = API_BASE;
 
 function RiskGauge({ score }: { score: number }) {
   const color = score < 30 ? "#10b981" : score < 60 ? "#f59e0b" : score < 80 ? "#f97316" : "#ef4444";

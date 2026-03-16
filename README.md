@@ -35,3 +35,6 @@ Copy `.env.example` to `backend/.env`. Use at least one key:
 ## Project structure
 - `backend/` — FastAPI proxy, PII detection, policy engine, risk scoring, decision engine, receipt generator, storage
 - `frontend/` — Next.js dashboard (App Router, TypeScript, Tailwind, shadcn/ui)
+
+## Deploy (for your friend)
+See **[DEPLOYMENT.md](./DEPLOYMENT.md)** for hosting the frontend (e.g. Vercel) and backend (e.g. Render/Railway), and how to connect the team to one portal URL.

@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Loader2, Mic, Plus, Shield } from "lucide-react";
+import { API_BASE } from "@/lib/api";
 
 function getTimeBasedGreeting(): string {
   if (typeof window === "undefined") return "Good day";
@@ -109,7 +110,7 @@ export default function KavvachPage() {
     setError(null);
     setResult(null);
     try {
-      const res = await fetch("http://localhost:8000/v1/chat/completions", {
+      const res = await fetch(`${API_BASE}/v1/chat/completions`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -130,7 +131,7 @@ export default function KavvachPage() {
       setError(
         e instanceof Error
           ? e.message
-          : "Could not connect to AEGIS backend on port 8000.",
+          : "Could not connect to AEGIS backend.",
       );
     } finally {
       setLoading(false);

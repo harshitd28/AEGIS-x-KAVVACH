@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useRef } from "react";
 
-const BASE = "http://localhost:8000";
+import { API_BASE } from "@/lib/api";
+const BASE = API_BASE;
 const POLICIES_URL = `${BASE}/api/admin/policies`;
 
 type Policy = {

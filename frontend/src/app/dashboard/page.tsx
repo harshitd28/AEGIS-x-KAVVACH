@@ -4,7 +4,8 @@ import Link from "next/link";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, AreaChart, Area } from "recharts";
 import { formatDistanceToNow } from "date-fns";
 
-const BASE = "http://localhost:8000";
+import { API_BASE } from "@/lib/api";
+const BASE = API_BASE;
 const DECISION_COLORS: Record<string, string> = { APPROVE:"#10b981", REDACT:"#f59e0b", BLOCK:"#ef4444", ESCALATE:"#f97316", TRANSFORM:"#8b5cf6" };
 
 function StatCard({ title, value, sub, icon, color, href, delta }: { title:string; value:string|number; sub?:string; icon:React.ReactNode; color:string; href:string; delta?:string }) {

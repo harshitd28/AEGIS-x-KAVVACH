@@ -4,7 +4,8 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { format } from "date-fns";
 
-const BASE = "http://localhost:8000";
+import { API_BASE } from "@/lib/api";
+const BASE = API_BASE;
 type Decision = { id:string; timestamp:string; user_name:string; department:string; decision_action:string; rationale?:string; override_reason?:string; risk_score:number; risk_level:string; entity_count:number; processing_time_ms:number; prompt_preview:string; };
 
 function ActionBadge({ action }: { action: string }) {

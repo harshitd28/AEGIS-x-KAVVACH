@@ -2,6 +2,25 @@
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 
+function useInView(once = true) {
+  const [inView, setInView] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const obs = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) setInView(true);
+        else if (!once) setInView(false);
+      },
+      { threshold: 0.15, rootMargin: "0px 0px -40px 0px" }
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [once]);
+  return { ref, inView };
+}
+
 // ─── Dark Mode Hook ───────────────────────────────────────────────
 function useDarkMode() {
   const [dark, setDark] = useState(false);
@@ -68,9 +87,24 @@ function DarkModeToggle({ dark, toggle }: { dark: boolean; toggle: () => void })
 function NavBar({ dark, toggle }: { dark: boolean; toggle: () => void }) {
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
-    const h = () => setScrolled(window.scrollY > 20);
-    window.addEventListener("scroll", h);
-    return () => window.removeEventListener("scroll", h);
+    let raf = 0;
+    let last = false;
+    const onScroll = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const next = window.scrollY > 20;
+        if (next !== last) {
+          last = next;
+          setScrolled(next);
+        }
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
   }, []);
   const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
 
@@ -86,18 +120,17 @@ function NavBar({ dark, toggle }: { dark: boolean; toggle: () => void }) {
           <span className="text-lg font-black gradient-text tracking-tight">AEGIS</span>
         </div>
         <div className="hidden md:flex items-center gap-8">
-          {[["home","Home"],["about","About"],["contact","Contact"]].map(([id,l]) => (
-            <button key={id} onClick={() => go(id)}
-              className="text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors">
-              {l}
-            </button>
-          ))}
+          <Link href="/" className="text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors">Home</Link>
+          <Link href="/about" className="text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors">About Us</Link>
+          <Link href="/pricing" className="text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors">Pricing</Link>
+          <Link href="/features" className="text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors">Features</Link>
+          <button onClick={() => go("contact")} className="text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors">Contact</button>
         </div>
         <div className="flex items-center gap-2.5">
           <DarkModeToggle dark={dark} toggle={toggle} />
-          <Link href="/dashboard"
+          <Link href="/login"
             className="px-5 py-2 text-sm font-semibold text-white rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-blue-500 hover:opacity-90 transition-all shadow-lg shadow-indigo-500/25">
-            Launch Dashboard →
+            Log in
           </Link>
         </div>
       </div>
@@ -155,23 +188,19 @@ function HeroSection() {
             </div>
 
             <h1 className="text-5xl lg:text-6xl font-black leading-tight mb-6 animate-slide-up">
-              <span className="text-gray-900 dark:text-white">Enterprise AI</span><br />
-              <span className="gradient-text">Governance.</span><br />
-              <span className="text-gray-900 dark:text-white">Finally</span>{" "}
-              <span className="gradient-text-green">Solved.</span>
+              <span className="text-gray-900 dark:text-white">Secure your data.</span><br />
+              <span className="gradient-text">Govern every prompt.</span><br />
+              <span className="text-gray-900 dark:text-white">Zero leaks.</span>
             </h1>
 
             <p className="text-lg text-gray-600 dark:text-gray-400 leading-relaxed mb-8 animate-slide-up delay-200">
-              Every LLM prompt. <span className="text-indigo-600 dark:text-indigo-400 font-semibold">Detected.</span>{" "}
-              <span className="text-purple-600 dark:text-purple-400 font-semibold">Scored.</span>{" "}
-              <span className="text-blue-600 dark:text-blue-400 font-semibold">Governed.</span>{" "}
-              <span className="text-gray-900 dark:text-white font-semibold">Explained.</span>
+              AI is everywhere—so is the risk. AEGIS sits in front of every model: <span className="text-indigo-600 dark:text-indigo-400 font-semibold">detect</span> sensitive data, <span className="text-purple-600 dark:text-purple-400 font-semibold">redact</span> or block in real time, and <span className="text-blue-600 dark:text-blue-400 font-semibold">audit</span> every decision. Your team stays productive. Your data stays yours.
             </p>
 
             <div className="flex flex-wrap gap-4 mb-12 animate-slide-up delay-300">
-              <Link href="/dashboard"
+              <Link href="/login"
                 className="group px-7 py-3.5 rounded-xl font-semibold text-white bg-gradient-to-r from-indigo-500 via-purple-500 to-blue-500 hover:opacity-90 transition-all shadow-xl shadow-indigo-500/30 flex items-center gap-2">
-                Open Dashboard
+                Get started
                 <svg className="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                   <path d="M5 12h14M12 5l7 7-7 7" />
                 </svg>
@@ -258,52 +287,22 @@ function HeroSection() {
   );
 }
 
-// ─── Features Section ─────────────────────────────────────────────
+// ─── Features Section (unified theme) ──────────────────────────────
 function FeaturesSection() {
   const features = [
-    {
-      icon: "🔍", title: "Hybrid PII Detection",
-      desc: "Regex + NER + contextual AI catches SSNs, emails, financials, medical records, and custom patterns with 99%+ accuracy.",
-      light: "from-blue-50 to-indigo-50", dark: "dark:from-blue-600/10 dark:to-blue-600/5",
-      border: "border-blue-200 dark:border-blue-500/20",
-    },
-    {
-      icon: "🧠", title: "Smart Redaction",
-      desc: "Don't just block — intelligently mask PII tokens and forward safe prompts. Employees get answers, data stays protected.",
-      light: "from-purple-50 to-pink-50", dark: "dark:from-purple-600/10 dark:to-purple-600/5",
-      border: "border-purple-200 dark:border-purple-500/20",
-    },
-    {
-      icon: "⚡", title: "Department-Aware Policies",
-      desc: "HR gets stricter rules than Engineering. Finance faces controls Marketing doesn't. Contextual, role-based governance.",
-      light: "from-cyan-50 to-blue-50", dark: "dark:from-cyan-600/10 dark:to-cyan-600/5",
-      border: "border-cyan-200 dark:border-cyan-500/20",
-    },
-    {
-      icon: "📋", title: "Decision Receipts",
-      desc: "Every governance action gets a human-readable receipt: risk score, entities, policy matched, action taken, and why.",
-      light: "from-emerald-50 to-green-50", dark: "dark:from-green-600/10 dark:to-green-600/5",
-      border: "border-emerald-200 dark:border-emerald-500/20",
-    },
-    {
-      icon: "📊", title: "Real-Time Dashboard",
-      desc: "Live feeds, risk heatmaps by department, 7-day trends, and full audit trails. The CISO view you've always needed.",
-      light: "from-amber-50 to-yellow-50", dark: "dark:from-yellow-600/10 dark:to-yellow-600/5",
-      border: "border-amber-200 dark:border-amber-500/20",
-    },
-    {
-      icon: "🎯", title: "Risk Scoring Engine",
-      desc: "Composite 0-100 risk score per prompt. Category-weighted, context-aware, department-calibrated scoring.",
-      light: "from-red-50 to-rose-50", dark: "dark:from-red-600/10 dark:to-red-600/5",
-      border: "border-red-200 dark:border-red-500/20",
-    },
+    { icon: "🔍", title: "Hybrid PII Detection", desc: "Regex + NER + contextual AI catches SSNs, emails, financials, medical records, and custom patterns with 99%+ accuracy." },
+    { icon: "🧠", title: "Smart Redaction", desc: "Don't just block — intelligently mask PII tokens and forward safe prompts. Employees get answers, data stays protected." },
+    { icon: "⚡", title: "Department-Aware Policies", desc: "HR gets stricter rules than Engineering. Finance faces controls Marketing doesn't. Contextual, role-based governance." },
+    { icon: "📋", title: "Decision Receipts", desc: "Every governance action gets a human-readable receipt: risk score, entities, policy matched, action taken, and why." },
+    { icon: "📊", title: "Real-Time Dashboard", desc: "Live feeds, risk heatmaps by department, 7-day trends, and full audit trails. The CISO view you've always needed." },
+    { icon: "🎯", title: "Risk Scoring Engine", desc: "Composite 0-100 risk score per prompt. Category-weighted, context-aware, department-calibrated scoring." },
   ];
 
   return (
-    <section id="features" className="py-24 bg-white dark:bg-transparent">
+    <section id="features" className="py-24 bg-gray-50 dark:bg-transparent">
       <div className="max-w-7xl mx-auto px-6">
         <div className="text-center mb-16">
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-purple-50 dark:bg-purple-500/10 border border-purple-200 dark:border-purple-500/20 text-xs font-semibold text-purple-600 dark:text-purple-400 mb-6">
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gray-200/80 dark:bg-white/5 border border-gray-300/80 dark:border-white/10 text-xs font-semibold text-gray-600 dark:text-gray-400 mb-6">
             ENTERPRISE CAPABILITIES
           </div>
           <h2 className="text-4xl lg:text-5xl font-black text-gray-900 dark:text-white mb-4">
@@ -316,7 +315,7 @@ function FeaturesSection() {
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
           {features.map((f, i) => (
             <div key={i}
-              className={`p-6 rounded-2xl bg-gradient-to-br ${f.light} ${f.dark} border ${f.border} hover:-translate-y-1 hover:shadow-lg transition-all duration-300 card-enter`}
+              className="p-6 rounded-2xl bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 hover:border-indigo-300/50 dark:hover:border-indigo-500/30 hover:shadow-lg transition-all duration-300 card-enter border-l-4 border-l-indigo-500/70 dark:border-l-indigo-400/50"
               style={{ animationDelay: `${i * 0.08}s` }}>
               <div className="text-3xl mb-4">{f.icon}</div>
               <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">{f.title}</h3>
@@ -329,104 +328,37 @@ function FeaturesSection() {
   );
 }
 
-// ─── How It Works ─────────────────────────────────────────────────
+// ─── How It Works (simple scroll reveal) ────────────────────────────
 function HowItWorksSection() {
+  const { ref, inView } = useInView();
   const steps = [
-    { n: "01", title: "Intercept", desc: "Employee sends a prompt to any LLM. AEGIS silently intercepts it via API proxy.", icon: "→", c: "#6366f1" },
-    { n: "02", title: "Detect", desc: "Hybrid engine (regex + NER + LLM) identifies sensitive data in milliseconds.", icon: "🔍", c: "#a855f7" },
-    { n: "03", title: "Score", desc: "Each entity is scored by category, context, and department. A composite 0–100 risk score is calculated.", icon: "⚡", c: "#3b82f6" },
-    { n: "04", title: "Decide", desc: "Department policies determine: APPROVE, REDACT (mask + forward), BLOCK, or ESCALATE.", icon: "🛡", c: "#10b981" },
-    { n: "05", title: "Receipt", desc: "A signed audit receipt is generated: entities, policy matched, action, risk breakdown, and full rationale.", icon: "📋", c: "#f97316" },
+    { title: "Intercept", desc: "Every prompt passes through AEGIS before it reaches any AI." },
+    { title: "Detect", desc: "Hybrid engine finds PII and sensitive data in milliseconds." },
+    { title: "Decide", desc: "Policies and risk score determine approve, redact, or block." },
+    { title: "Audit", desc: "Full receipt for every decision. Compliance-ready." },
   ];
 
   return (
-    <section id="how-it-works" className="py-24 bg-gray-50 dark:bg-transparent relative overflow-hidden">
-      <div className="max-w-7xl mx-auto px-6 relative">
-        <div className="text-center mb-16">
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-cyan-50 dark:bg-cyan-500/10 border border-cyan-200 dark:border-cyan-500/20 text-xs font-semibold text-cyan-600 dark:text-cyan-400 mb-6">
+    <section id="how-it-works" className="py-24 bg-white dark:bg-transparent">
+      <div ref={ref} className={`max-w-4xl mx-auto px-6 ${inView ? "reveal" : ""}`}>
+        <div className="reveal-item">
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gray-200/80 dark:bg-white/5 border border-gray-300/80 dark:border-white/10 text-xs font-semibold text-gray-600 dark:text-gray-400 mb-6">
             HOW IT WORKS
           </div>
-          <h2 className="text-4xl lg:text-5xl font-black text-gray-900 dark:text-white mb-4">
-            From Prompt to Receipt<br /><span className="gradient-text">in Milliseconds</span>
-          </h2>
         </div>
-        <div className="grid md:grid-cols-3 lg:grid-cols-5 gap-6">
+        <h2 className="text-4xl lg:text-5xl font-black text-gray-900 dark:text-white mb-16 reveal-item">
+          Simple. Transparent. Governed.
+        </h2>
+        <div className="space-y-10">
           {steps.map((s, i) => (
-            <div key={i}
-              className="p-5 rounded-2xl bg-white dark:bg-white/3 border border-gray-200 dark:border-white/5 hover:border-indigo-300 dark:hover:border-white/10 transition-all duration-300 group card-enter text-center"
-              style={{ animationDelay: `${i * 0.08}s` }}>
-              <div className="w-12 h-12 rounded-xl flex items-center justify-center text-xl font-black mx-auto mb-4 transition-transform group-hover:scale-110"
-                style={{ background: `${s.c}18`, border: `1px solid ${s.c}40`, color: s.c }}>
-                {s.icon}
+            <div key={i} className="reveal-item flex gap-6 items-start" style={{ transitionDelay: `${i * 0.08}s` }}>
+              <span className="text-2xl font-bold text-indigo-500/80 dark:text-indigo-400/80 tabular-nums w-8 flex-shrink-0">0{i + 1}</span>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-1">{s.title}</h3>
+                <p className="text-gray-600 dark:text-gray-400 text-base leading-relaxed">{s.desc}</p>
               </div>
-              <span className="text-3xl font-black opacity-10 block mb-1" style={{ color: s.c }}>{s.n}</span>
-              <h3 className="font-bold text-gray-900 dark:text-white mb-2 text-sm">{s.title}</h3>
-              <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">{s.desc}</p>
             </div>
           ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── About Section ────────────────────────────────────────────────
-function AboutSection() {
-  return (
-    <section id="about" className="py-24 bg-white dark:bg-transparent">
-      <div className="max-w-7xl mx-auto px-6">
-        <div className="grid lg:grid-cols-2 gap-16 items-center">
-          <div>
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-xs font-semibold text-emerald-600 dark:text-emerald-400 mb-6">
-              ABOUT AEGIS
-            </div>
-            <h2 className="text-4xl lg:text-5xl font-black text-gray-900 dark:text-white mb-6">
-              Built for the<br /><span className="gradient-text">Enterprise</span>
-            </h2>
-            <p className="text-gray-600 dark:text-gray-400 leading-relaxed mb-5">
-              Every day, employees paste customer data, financial records, and confidential strategies into AI tools. Nobody is watching. AEGIS was built to fix that — without slowing anyone down.
-            </p>
-            <p className="text-gray-600 dark:text-gray-400 leading-relaxed mb-8">
-              Our mission: make every enterprise AI interaction{" "}
-              <span className="text-gray-900 dark:text-white font-semibold">auditable, compliant, and safe</span> — without sacrificing productivity.
-            </p>
-            {/* Compliance badges */}
-            <div className="grid grid-cols-2 gap-4">
-              {[
-                { v: "GDPR", l: "Compliant", c: "#6366f1" },
-                { v: "HIPAA", l: "Ready", c: "#10b981" },
-                { v: "SOX", l: "Audit Trail", c: "#f97316" },
-                { v: "ISO 27001", l: "Aligned", c: "#3b82f6" },
-              ].map(badge => (
-                <div key={badge.v}
-                  className="p-4 rounded-xl border border-gray-200 dark:border-gray-700/50 bg-gray-50 dark:bg-white/3 flex items-center gap-3">
-                  <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: badge.c }} />
-                  <div>
-                    <div className="text-sm font-black gradient-text">{badge.v}</div>
-                    <div className="text-xs text-gray-500">{badge.l}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="space-y-4">
-            {[
-              { icon: "🏢", t: "Enterprise-First Architecture", d: "Multi-department policy engine, role-based access, full audit trails. Built for real compliance obligations." },
-              { icon: "⚡", t: "Zero Productivity Impact", d: "Smart redaction means employees get their answers — with sensitive data safely masked. No binary block/allow." },
-              { icon: "🔐", t: "Explainable Decisions", d: "Every governance action has a human-readable receipt. Build trust with employees, satisfy auditors." },
-              { icon: "🌐", t: "Model Agnostic", d: "Works with ChatGPT, Claude, Copilot, Gemini, and any OpenAI-compatible API. One proxy to rule them all." },
-            ].map((item, i) => (
-              <div key={i}
-                className="flex gap-4 p-5 rounded-2xl bg-white dark:bg-white/3 border border-gray-200 dark:border-white/5 hover:border-indigo-300 dark:hover:border-white/10 transition-all card-enter shadow-sm dark:shadow-none"
-                style={{ animationDelay: `${i * 0.1}s` }}>
-                <span className="text-2xl flex-shrink-0">{item.icon}</span>
-                <div>
-                  <h3 className="font-bold text-gray-900 dark:text-white mb-1">{item.t}</h3>
-                  <p className="text-sm text-gray-600 dark:text-gray-400">{item.d}</p>
-                </div>
-              </div>
-            ))}
-          </div>
         </div>
       </div>
     </section>
@@ -445,11 +377,11 @@ function ContactSection() {
   };
 
   return (
-    <section id="contact" className="py-24 bg-gray-50 dark:bg-transparent">
+    <section id="contact" className="py-24 bg-white dark:bg-transparent">
       <div className="max-w-7xl mx-auto px-6">
         <div className="grid lg:grid-cols-2 gap-16 items-start">
           <div>
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 text-xs font-semibold text-blue-600 dark:text-blue-400 mb-6">
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gray-200/80 dark:bg-white/5 border border-gray-300/80 dark:border-white/10 text-xs font-semibold text-gray-600 dark:text-gray-400 mb-6">
               GET IN TOUCH
             </div>
             <h2 className="text-4xl lg:text-5xl font-black text-gray-900 dark:text-white mb-6">
@@ -538,11 +470,12 @@ function Footer() {
           <div>
             <h4 className="text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-4">Navigation</h4>
             <ul className="space-y-2">
-              {[["home", "Home"], ["about", "About Us"], ["contact", "Contact"]].map(([id, l]) => (
-                <li key={id}>
-                  <button onClick={() => go(id)} className="text-xs text-gray-500 hover:text-gray-800 dark:hover:text-gray-300 transition-colors">{l}</button>
-                </li>
-              ))}
+              <li><Link href="/" className="text-xs text-gray-500 hover:text-gray-800 dark:hover:text-gray-300 transition-colors">Home</Link></li>
+              <li><Link href="/about" className="text-xs text-gray-500 hover:text-gray-800 dark:hover:text-gray-300 transition-colors">About Us</Link></li>
+              <li><Link href="/pricing" className="text-xs text-gray-500 hover:text-gray-800 dark:hover:text-gray-300 transition-colors">Pricing</Link></li>
+              <li><Link href="/features" className="text-xs text-gray-500 hover:text-gray-800 dark:hover:text-gray-300 transition-colors">Features</Link></li>
+              <li><Link href="/#contact" className="text-xs text-gray-500 hover:text-gray-800 dark:hover:text-gray-300 transition-colors">Contact</Link></li>
+              <li><Link href="/login" className="text-xs text-gray-500 hover:text-gray-800 dark:hover:text-gray-300 transition-colors">Log in</Link></li>
             </ul>
           </div>
           <div>
@@ -585,7 +518,6 @@ export default function LandingPage() {
       <HeroSection />
       <FeaturesSection />
       <HowItWorksSection />
-      <AboutSection />
       <ContactSection />
       <Footer />
     </div>

@@ -2,7 +2,8 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 
-const BASE = "http://localhost:8000";
+import { API_BASE } from "@/lib/api";
+const BASE = API_BASE;
 
 function getAuth(): { user?: string; department?: string } {
   if (typeof window === "undefined") return {};
