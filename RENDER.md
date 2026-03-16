@@ -17,10 +17,12 @@ Follow these steps to deploy the **backend** to Render. After that, deploy the f
 
 1. After the blueprint is created, open the **aegis-backend** service.
 2. Go to **Environment**.
-3. Add at least one of:
+3. Add **at least one** of:
+   - **GEMINI_API_KEY** = your Google AI (Gemini) key — [Get one here](https://aistudio.google.com/apikey)
    - **OPENAI_API_KEY** = your OpenAI key (starts with `sk-...`)
    - **ANTHROPIC_API_KEY** = your Anthropic key (for Claude)
-4. Save. Render will redeploy automatically.
+4. If you use **only Gemini**, leave the others empty; AEGIS will use `gemini-flash-latest` by default.
+5. Save. Render will redeploy automatically.
 
 ---
 
@@ -60,4 +62,4 @@ If you prefer both on Render:
 ## Free tier notes
 
 - **Render free** backend may spin down after ~15 min of no traffic; the first request after that can be slow (cold start).
-- Add **OPENAI_API_KEY** or **ANTHROPIC_API_KEY** so Kavvach can call the LLM; without it, requests may fail.
+- Add **GEMINI_API_KEY**, **OPENAI_API_KEY**, or **ANTHROPIC_API_KEY** so Kavvach can call the LLM; without it, requests may fail.
