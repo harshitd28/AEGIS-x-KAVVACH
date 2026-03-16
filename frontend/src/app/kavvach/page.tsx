@@ -247,9 +247,9 @@ export default function KavvachPage() {
             <span className="text-[#FF7A00]">tracked</span>
           </div>
 
-          {/* Lightweight result area to prove functionality (muted) */}
-          <div className="mt-10 text-left rounded-2xl bg-[#101010] border border-[rgba(255,255,255,0.06)] px-4 py-3 max-h-64 overflow-y-auto">
-            <div className="mb-2 flex items-center justify-between text-[11px] text-[#B8B8B8]">
+          {/* Conversation area – user + model reply */}
+          <div className="mt-10 text-left rounded-2xl bg-[#101010] border border-[rgba(255,255,255,0.06)] px-4 py-4 max-h-80 overflow-y-auto">
+            <div className="mb-3 flex items-center justify-between text-[11px] text-[#B8B8B8]">
               <div>
                 <span className="font-semibold text-[#F5F5F5]">Decision:</span>{" "}
                 {decision}
@@ -267,11 +267,31 @@ export default function KavvachPage() {
                 </span>
               )}
             </div>
-            <pre className="whitespace-pre-wrap text-xs text-[#B8B8B8]">
-              {llmText}
-            </pre>
+
+            {!result && !error && (
+              <p className="text-[12px] text-[#8E8E8E]">
+                Your conversation with Kavvach will appear here after you send a prompt.
+              </p>
+            )}
+
+            {prompt && (
+              <div className="mb-3 flex justify-end">
+                <div className="max-w-[80%] rounded-2xl bg-[#181818] border border-[rgba(255,255,255,0.10)] px-3 py-2 text-[12px] text-[#F5F5F5]">
+                  {prompt}
+                </div>
+              </div>
+            )}
+
+            {result && (
+              <div className="flex justify-start">
+                <div className="max-w-[80%] rounded-2xl bg-[#141414] border border-[rgba(255,255,255,0.10)] px-3 py-2 text-[12px] text-[#B8B8B8] whitespace-pre-wrap leading-relaxed">
+                  {llmText}
+                </div>
+              </div>
+            )}
+
             {error && (
-              <div className="mt-2 text-[11px] text-[#FCA5A5]">
+              <div className="mt-3 text-[11px] text-[#FCA5A5]">
                 Backend error: {error}
               </div>
             )}
