@@ -37,4 +37,4 @@ Copy `.env.example` to `backend/.env`. Use at least one key:
 - `frontend/` — Next.js dashboard (App Router, TypeScript, Tailwind, shadcn/ui)
 
 ## Deploy (for your friend)
-See **[DEPLOYMENT.md](./DEPLOYMENT.md)** for hosting the frontend (e.g. Vercel) and backend (e.g. Render/Railway), and how to connect the team to one portal URL.
+See **[DEPLOYMENT.md](./DEPLOYMENT.md)** for hosting the frontend (e.g. Vercel) and backend (e.g. PythonAnywhere), and how to connect the team to one portal URL.

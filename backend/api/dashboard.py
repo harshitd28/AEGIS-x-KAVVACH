@@ -120,6 +120,7 @@ def list_decisions(
             "department": user.get("department"),
             "decision_action": dec,
             "rationale": (rec.get("decision") or {}).get("rationale"),
+            "override_reason": rec.get("override_reason"),
             "risk_score": (rec.get("risk_assessment") or {}).get("overall_score"),
             "risk_level": risk,
             "entity_count": pa.get("entity_count", 0),

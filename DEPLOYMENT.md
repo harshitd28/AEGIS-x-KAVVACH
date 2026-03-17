@@ -59,6 +59,15 @@ Use one VPS (e.g. **DigitalOcean**, **Linode**, **Hetzner**, **AWS EC2**).
 
 3. Everyone uses the **Vercel URL** (e.g. `https://aegis.vercel.app`) to open the portal. The app will call your backend automatically.
 
+### Option C — Backend on PythonAnywhere (free tier, ASGI)
+
+Host the AEGIS backend on [PythonAnywhere](https://www.pythonanywhere.com) using their **ASGI (beta)** support. Good for a free, quick backend URL (e.g. `https://YOURUSER.pythonanywhere.com`).
+
+- **Step-by-step:** see **[PYTHONANYWHERE.md](PYTHONANYWHERE.md)** in this repo.
+- **Summary:** Sign up → clone this repo on PythonAnywhere → create a virtualenv, install `backend/requirements.txt` → set `GEMINI_API_KEY` (or other keys) in `backend/.env` → use the `pa` CLI to create an ASGI site with uvicorn pointing at `backend` and `main:app` → reload with `pa website reload`.
+- **Frontend:** Deploy the frontend (e.g. Vercel) and set `NEXT_PUBLIC_API_URL=https://YOURUSER.pythonanywhere.com` (no trailing slash).
+- **Note:** ASGI on PythonAnywhere is experimental; you may need to request it via “Send feedback” on your account page. The site is managed from the command line (`pa website create/get/reload`), not the Web tab.
+
 ---
 
 ## 3. Configure the frontend to use your backend

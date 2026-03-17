@@ -303,15 +303,21 @@ export default function DashboardPage() {
                 </Link>
                 {(Number(d.risk_score) ?? 0) >= 80 && (
                   <div className="flex items-center gap-2 px-3 py-2 border-t border-blue-500/5 bg-black/20">
-                    <span className="text-xs text-gray-600 mr-1">Override (risk ≥ 80):</span>
-                    <button onClick={()=>override(String(d.id),"APPROVE")} disabled={overriding===String(d.id)}
-                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-green-400 border border-green-500/25 hover:bg-green-500/10 disabled:opacity-40 transition-all">
-                      {overriding===String(d.id)?<svg className="w-3 h-3 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>:"✓"} Approve
-                    </button>
-                    <button onClick={()=>override(String(d.id),"BLOCK")} disabled={overriding===String(d.id)}
-                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-red-400 border border-red-500/25 hover:bg-red-500/10 disabled:opacity-40 transition-all">
-                      ✕ Block
-                    </button>
+                    {d.override_reason ? (
+                      <span className="text-xs text-gray-500">Overridden</span>
+                    ) : (
+                      <>
+                        <span className="text-xs text-gray-600 mr-1">Override (risk ≥ 80):</span>
+                        <button onClick={()=>override(String(d.id),"APPROVE")} disabled={overriding===String(d.id)}
+                          className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-green-400 border border-green-500/25 hover:bg-green-500/10 disabled:opacity-40 transition-all">
+                          {overriding===String(d.id)?<svg className="w-3 h-3 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>:"✓"} Approve
+                        </button>
+                        <button onClick={()=>override(String(d.id),"BLOCK")} disabled={overriding===String(d.id)}
+                          className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-red-400 border border-red-500/25 hover:bg-red-500/10 disabled:opacity-40 transition-all">
+                          ✕ Block
+                        </button>
+                      </>
+                    )}
                   </div>
                 )}
               </div>

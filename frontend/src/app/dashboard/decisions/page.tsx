@@ -126,18 +126,22 @@ export default function DecisionsPage() {
                   </td>
                   <td className="px-4 py-3">
                     {(Number(d.risk_score) ?? 0) >= 80 ? (
-                      <div className="flex items-center gap-1.5">
-                        <button onClick={()=>override(d.id,"APPROVE")} disabled={overriding===d.id}
-                          className="px-2 py-1 rounded-lg text-xs font-bold text-green-400 border border-green-500/25 hover:bg-green-500/10 disabled:opacity-40 transition-all"
-                          title="Override → Approve">
-                          ✓
-                        </button>
-                        <button onClick={()=>override(d.id,"BLOCK")} disabled={overriding===d.id}
-                          className="px-2 py-1 rounded-lg text-xs font-bold text-red-400 border border-red-500/25 hover:bg-red-500/10 disabled:opacity-40 transition-all"
-                          title="Override → Block">
-                          ✕
-                        </button>
-                      </div>
+                      d.override_reason ? (
+                        <span className="text-xs text-gray-500">Overridden</span>
+                      ) : (
+                        <div className="flex items-center gap-1.5">
+                          <button onClick={()=>override(d.id,"APPROVE")} disabled={overriding===d.id}
+                            className="px-2 py-1 rounded-lg text-xs font-bold text-green-400 border border-green-500/25 hover:bg-green-500/10 disabled:opacity-40 transition-all"
+                            title="Override → Approve">
+                            ✓
+                          </button>
+                          <button onClick={()=>override(d.id,"BLOCK")} disabled={overriding===d.id}
+                            className="px-2 py-1 rounded-lg text-xs font-bold text-red-400 border border-red-500/25 hover:bg-red-500/10 disabled:opacity-40 transition-all"
+                            title="Override → Block">
+                            ✕
+                          </button>
+                        </div>
+                      )
                     ) : (
                       <span className="text-xs text-gray-600">—</span>
                     )}

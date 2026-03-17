@@ -22,7 +22,7 @@ function useInView(once = true) {
 const FEATURES = [
   {
     title: "Hybrid PII detection",
-    desc: "Regex, NER, and contextual AI catch SSNs, emails, financials, medical data, and custom patterns with high accuracy.",
+    desc: "Regex and NER catch SSNs, emails, financials, medical data, and custom patterns; structured PII (SSN, card numbers) gets high precision.",
   },
   {
     title: "Smart redaction",

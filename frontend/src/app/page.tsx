@@ -213,10 +213,9 @@ function HeroSection() {
             </div>
 
             {/* Stats */}
-            <div className="grid grid-cols-3 gap-4 animate-slide-up delay-400">
+            <div className="grid grid-cols-2 gap-4 animate-slide-up delay-400">
               {[
                 { label: "Prompts Governed", end: 2400000, suffix: "+", prefix: "", color: "text-indigo-600 dark:text-indigo-400" },
-                { label: "Detection Accuracy", end: 99, suffix: ".7%", prefix: "", color: "text-emerald-600 dark:text-emerald-400" },
                 { label: "Latency", end: 100, suffix: "ms", prefix: "<", color: "text-blue-600 dark:text-blue-400" },
               ].map(s => (
                 <div key={s.label} className="receipt-card p-4 text-center">
@@ -290,7 +289,7 @@ function HeroSection() {
 // ─── Features Section (unified theme) ──────────────────────────────
 function FeaturesSection() {
   const features = [
-    { icon: "🔍", title: "Hybrid PII Detection", desc: "Regex + NER + contextual AI catches SSNs, emails, financials, medical records, and custom patterns with 99%+ accuracy." },
+    { icon: "🔍", title: "Hybrid PII Detection", desc: "Regex + NER catch SSNs, emails, financials, medical records, and custom patterns with per-entity confidence and full auditability." },
     { icon: "🧠", title: "Smart Redaction", desc: "Don't just block — intelligently mask PII tokens and forward safe prompts. Employees get answers, data stays protected." },
     { icon: "⚡", title: "Department-Aware Policies", desc: "HR gets stricter rules than Engineering. Finance faces controls Marketing doesn't. Contextual, role-based governance." },
     { icon: "📋", title: "Decision Receipts", desc: "Every governance action gets a human-readable receipt: risk score, entities, policy matched, action taken, and why." },
@@ -481,7 +480,7 @@ function Footer() {
           <div>
             <h4 className="text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-4">Product</h4>
             <ul className="space-y-2">
-              {["Dashboard", "Decision Stream", "Policy Engine", "Red Team", "API"].map(l => (
+              {["Dashboard", "Decision Stream", "Policy Engine", "API"].map(l => (
                 <li key={l}>
                   <Link href="/login" className="text-xs text-gray-500 hover:text-gray-800 dark:hover:text-gray-300 transition-colors">{l}</Link>
                 </li>
@@ -497,11 +496,8 @@ function Footer() {
             </ul>
           </div>
         </div>
-        <div className="border-t border-gray-200 dark:border-white/5 pt-6 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div className="border-t border-gray-200 dark:border-white/5 pt-6">
           <p className="text-xs text-gray-400">© 2026 AEGIS Technologies, Inc. All rights reserved.</p>
-          <div className="flex items-center gap-2 text-xs text-gray-400">
-            <span className="live-indicator w-1.5 h-1.5" />All systems operational
-          </div>
         </div>
       </div>
     </footer>
